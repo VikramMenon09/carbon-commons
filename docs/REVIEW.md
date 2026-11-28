@@ -1,5 +1,22 @@
 # Verification record
 
+## Saved comparisons, version 1.2.0
+
+Checked on 28 November 2026. This release adds saved-case comparison tables, reference differences and comparison CSVs. The numerical business and policy models and version-1 storage schema are unchanged. A worker implemented and verified the pure comparison module and its fourteen focused tests; the lead integrated the interface and exercised the running application.
+
+The actual Claude Code CLI (`claude-opus-5-5`, tools disabled, no session persistence) statically reviewed 27 source/test/documentation files, including every initially changed file and model, state, workspace, formatting, server and CI context. It did not run checks or browse sources. It identified a recovery regression: a stored name consisting of 80 spaces followed by a letter became blank when truncated, then failed the comparison's stricter validation. A controller test reproduced the exception. Checking blankness after truncation now repairs that name to `Saved scenario` while retaining the original stored payload and recovery warning. State and controller regressions cover the repair. Wording now correctly describes the policy matrix as the main outcomes; it is not every field of the underlying model.
+
+Executed verification:
+
+- **99 Node tests passed**, plus `npm run check` and Git whitespace checks. The 22 additional tests cover independent comparison arithmetic, reference changes, finite/null/extreme differences, full-precision CSVs and untrusted metadata, escaped accessible table markup, invalid-draft isolation, focus preservation, and repaired names. Existing single-scenario exports assert the shared release version instead of hard-coding the prior release.
+- Real Chrome 158 journeys through `npm start`: save two/three cases, change reference, remove the reference, restore focus, load a case, export single and comparison CSVs, share and reopen a link, switch labs, and reload saved comparisons. Invalid current drafts leave saved comparisons exportable. Recovery-paused sessions compare and export without replacing damaged browser data.
+- Both labs at **320px and 375px**: no page overflow, keyboard-scrollable comparison tables, usable reference and export controls. The policy lab was also checked at 1280px. Browser downloads were independently parsed with Python's CSV reader and the worked monetary examples checked using decimal arithmetic. No application console or page errors occurred in the completed journeys.
+- Keyboard Tab/Shift+Tab navigation and reference focus restoration were verified. Installed Chrome's native select menu did not commit simulated arrow-key choices even in an isolated plain select, in headed and headless runs. Selection was therefore verified with Playwright's `selectOption` API, separately from keyboard focus. This is a concrete verification limit, not a certified full screen-reader or native menu workflow. The original desktop browser-control runtime was unavailable; testing used an isolated installed Chrome session.
+
+The [comparison guide](COMPARISONS.md) records scope, examples, source links checked by the lead, CSV text-prefix handling, Unicode encoding and arithmetic limits. Source hashes and actual review responses are retained with the local release evidence. CI and deployment must be verified at the published revision separately from these local results.
+
+## Earlier reliability pass, version 1.1.0
+
 Checked on 22 November 2026 for the 1.1.0 reliability pass. The starting revision had 43 passing tests. This pass added regression coverage for reproduced numerical, persistence, interface and preview-server defects; 77 tests now pass locally.
 
 ## Independent Claude cross-check

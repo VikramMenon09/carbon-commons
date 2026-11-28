@@ -34,6 +34,13 @@ async function appHarness(
               document.activeElement = document.body;
             nodes.delete("#recover-storage");
           }
+          if (selector === "#comparison-content") {
+            const oldSelect = nodes.get("#comparison-reference");
+            if (oldSelect && document.activeElement === oldSelect)
+              document.activeElement = document.body;
+            nodes.delete("#comparison-reference");
+            nodes.delete("#download-comparison");
+          }
         },
         textContent: "",
         dataset: {},
@@ -148,6 +155,7 @@ async function appHarness(
     },
   };
   const appended = [];
+  const downloads = [];
   globalThis.document = {
     querySelector: query,
     querySelectorAll: () => [],
@@ -162,6 +170,7 @@ async function appHarness(
       const element = node(`created-${tag}-${appended.length}`);
       element.value = "";
       element.select = () => {};
+      element.click = () => downloads.push({ url: element.href, name: element.download });
       element.remove = () => {
         const index = appended.indexOf(element);
         if (index >= 0) appended.splice(index, 1);
@@ -200,6 +209,7 @@ async function appHarness(
     storage,
     writes,
     appended,
+    downloads,
     get raw() {
       return raw;
     },
@@ -443,4 +453,84 @@ test("tiny imported prices render without a numeric step that would sanitize the
   } finally {
     app.restore();
   }
+});
+
+test("saved comparison switches reference without persisting or losing focus", async () => {
+  const state = freshState();
+  state.saved = [
+    { id: "base", name: "Base", mode: "business", input: { ...state.business } },
+    { id: "alternative\r<id>\ud800", name: "Alternative", mode: "business", input: { ...state.business, annualSavings: 18000 } },
+  ];
+  const original = JSON.stringify(state);
+  const app = await appHarness(original);
+  try {
+    assert.match(app.node("#comparison-content").innerHTML, /Change: \+6,000/);
+    const old = app.node("#comparison-reference");
+    old.focus();
+    old.listeners.get("change")({ target: { value: "1" } });
+    assert.match(app.node("#comparison-content").innerHTML, /Change: −6,000/);
+    assert.match(app.node("#comparison-content").innerHTML, /value="1" selected/);
+    assert.notEqual(app.node("#comparison-reference"), old);
+    assert.equal(document.activeElement, app.node("#comparison-reference"));
+    assert.deepEqual(app.writes, []);
+    assert.equal(app.raw, original);
+  } finally { app.restore(); }
+});
+
+test("comparison exports saved assumptions while an invalid draft blocks current-scenario export", async () => {
+  const state = freshState();
+  state.saved = [
+    { id: "base", name: "Base", mode: "business", input: { ...state.business } },
+    { id: "alternative", name: "Alternative", mode: "business", input: { ...state.business, annualSavings: 18000 } },
+  ];
+  const app = await appHarness(JSON.stringify(state));
+  try {
+    const savedMarkup = app.node("#comparison-content").innerHTML;
+    app.input("revenue", "");
+    app.input("carbonPrice", 200);
+    assert.equal(app.node("#download").disabled, true);
+    assert.equal(app.node("#download-comparison").disabled, false);
+    assert.equal(app.node("#comparison-content").innerHTML, savedMarkup);
+    app.click("#download-comparison");
+    assert.equal(app.downloads[0].name, "carbon-commons-business-comparison.csv");
+    const csv = await (await fetch(app.downloads[0].url)).text();
+    assert.match(csv, /input\.carbonPrice[^\r\n]*,50,0,50,0/);
+    assert.match(csv, /annualBenefit[^\r\n]*,15750,0,21750,6000/);
+    assert.equal(app.writes.length, 0);
+    app.runTimers();
+  } finally { app.restore(); }
+});
+
+test("a second saved case enables comparison and lab references stay separate", async () => {
+  const app = await appHarness();
+  try {
+    app.click("#save-scenario");
+    assert.match(app.node("#comparison-content").innerHTML, /Save a second case/);
+    app.input("annualSavings", 18000);
+    app.click("#save-scenario");
+    assert.match(app.node("#comparison-content").innerHTML, /Modeled outcomes/);
+    app.node("#comparison-reference").listeners.get("change")({ target: { value: "1" } });
+    app.navigate("#policy");
+    assert.match(app.node("#saved-content").innerHTML, /A useful comparison starts/);
+    app.navigate("#business");
+    assert.match(app.node("#comparison-content").innerHTML, /value="1" selected/);
+  } finally { app.restore(); }
+});
+
+test("a name blank after truncation is repaired without breaking comparison or replacing stored data", async () => {
+  const state = freshState();
+  state.saved = [
+    { id: "one", name: " ".repeat(80) + "x", mode: "business", input: { ...state.business } },
+    { id: "two", name: "Alternative", mode: "business", input: { ...state.business, annualSavings: 18000 } },
+  ];
+  const raw = JSON.stringify(state);
+  const app = await appHarness(raw);
+  try {
+    assert.match(app.node("#comparison-content").innerHTML, /Case 1: Saved scenario/);
+    app.node("#comparison-reference").listeners.get("change")({ target: { value: "1" } });
+    assert.match(app.node("#comparison-content").innerHTML, /Change: −6,000/);
+    assert.match(app.node("#storage-notice").innerHTML, /Automatic saving is paused/);
+    assert.equal(app.raw, raw);
+    assert.equal(app.writes.length, 0);
+  } finally { app.restore(); }
 });

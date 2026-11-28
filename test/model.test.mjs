@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { APP_VERSION } from "../dist/version.js";
 import {
   calculateScenario,
   scenarioToCSV,
@@ -165,7 +166,7 @@ test("calculations do not mutate shared baseline data or caller inputs", () => {
 test("CSV records assumptions, physical units and annual household results", () => {
   const s = calculateScenario();
   const csv = scenarioToCSV(s);
-  assert.match(csv, /(?:^|\r\n)App version,1\.1\.0\r\n/);
+  assert.ok(csv.split("\r\n").includes(`App version,${APP_VERSION}`));
   assert.match(
     csv,
     /Synthetic illustrative households; not observed data or a forecast/,

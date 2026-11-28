@@ -705,6 +705,95 @@ td:first-child {
   line-height: 1.65;
   padding: 8px 0;
 }
+.comparison-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+}
+.comparison-reference-control {
+  flex: 1 1 240px;
+  max-width: 420px;
+  min-width: 0;
+}
+.comparison-reference-control label {
+  display: block;
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+.comparison-reference-control select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #87977c;
+  border-radius: 6px;
+  padding: 11px 36px 11px 12px;
+  font-size: 1rem;
+  color: var(--ink);
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23344b36' stroke-width='2'/%3E%3C/svg%3E") right 12px center / 12px 8px no-repeat;
+  appearance: none;
+}
+.comparison-explanation,
+.comparison-table-note {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: #435648;
+  margin: 16px 0;
+}
+.comparison-table {
+  min-width: 640px;
+  table-layout: fixed;
+  font-size: 0.9375rem;
+}
+.comparison-table caption {
+  font-size: 1rem;
+  text-align: left;
+  font-weight: 600;
+  padding: 12px 0;
+  color: var(--ink);
+}
+.comparison-table th,
+.comparison-table td {
+  padding: 12px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+.comparison-table th:first-child {
+  width: 32%;
+  padding-left: 0;
+}
+.comparison-table thead th {
+  color: var(--ink);
+  font-weight: 600;
+}
+.comparison-table tbody th {
+  color: #435648;
+}
+.comparison-unit,
+.comparison-reference,
+.comparison-change {
+  display: block;
+  margin-top: 5px;
+  color: #435648;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.comparison-reference {
+  font-weight: 600;
+}
+.comparison-assumptions summary {
+  padding: 12px 0;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.comparison-assumptions {
+  min-width: 0;
+}
 .policy-bars {
   padding-top: 12px;
 }

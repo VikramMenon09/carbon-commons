@@ -86,10 +86,9 @@ export function loadState(storage) {
             requiresRecovery = true;
           seen.add(s.id);
           counts[s.mode]++;
-          const name =
-            typeof s.name === "string" && s.name.trim()
-              ? s.name.slice(0, 80)
-              : "Saved scenario";
+          const truncatedName =
+            typeof s.name === "string" ? s.name.slice(0, 80) : "";
+          const name = truncatedName.trim() ? truncatedName : "Saved scenario";
           if (name !== s.name) requiresRecovery = true;
           return [{ id: s.id, mode: s.mode, input, name }];
         } catch {
