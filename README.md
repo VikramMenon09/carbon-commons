@@ -10,7 +10,7 @@ Carbon Commons is a zero-dependency interactive lab for exploring carbon costs, 
 
 - **Business lab:** enter revenue, operating costs, emissions, a carbon price, investment cost, and annual savings. Compare emissions, carbon charges, operating cash surplus, simple payback, and a five-year cumulative cash-flow illustration.
 - **Policy lab:** vary a carbon price, revenue recycling, assumed emissions response, and household size. Compare direct charges and equal rebates across five synthetic income groups.
-- **Compare scenarios:** save three business and three policy cases in browser-local storage, reload them, copy reproducible links, or export inputs and outputs to CSV.
+- **Compare scenarios:** save three business and three policy cases in browser-local storage. With two or more cases, compare every assumption and the main modeled outcomes side by side, choose a reference for the differences, and export the whole comparison to one CSV. Reload individual cases or copy reproducible links. See the [comparison guide](docs/COMPARISONS.md).
 
 All presets are hypothetical, in illustrative USD. The models are **not calibrated forecasts, accounting statements, or investment appraisals**. Read the [methodology](docs/METHODOLOGY.md) for every equation, omission, and primary source.
 
@@ -42,6 +42,7 @@ Tests exercise independently calculated examples, conservation of policy revenue
 | `dist/model.js`                                     | Household carbon-charge and rebate accounting                 |
 | `dist/state.js`                                     | Validation of stored records and shareable scenarios          |
 | `dist/workspace.js`                                 | Working scenarios, safe recovery, and browser-storage updates |
+| `dist/comparison.js`, `dist/comparison-view.js`       | Recomputed saved-case comparisons, CSV evidence, and accessible tables |
 | `dist/form.js`, `dist/format.js`                    | Draft input validation and consistent numerical presentation  |
 | `dist/version.js`                                   | Calculation release identifier included in CSV exports        |
 | `test/`                                             | Node's built-in test suite                                    |

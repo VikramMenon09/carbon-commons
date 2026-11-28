@@ -377,3 +377,17 @@ test("stored names and IDs stay inert when the real app renders comparison cards
     }
   }
 });
+
+test("saved names are checked for blankness after truncation while original storage is preserved", () => {
+  const data = freshState();
+  data.saved = [{ ...saved(), name: " ".repeat(80) + "x" }];
+  const raw = JSON.stringify(data);
+  const storage = memoryStorage(raw);
+  const restored = loadState(storage);
+  assert.equal(restored.state.saved.length, 1);
+  assert.equal(restored.state.saved[0].name, "Saved scenario");
+  assert.deepEqual(restored.state.saved[0].input, BUSINESS_DEFAULTS);
+  assert.equal(restored.requiresRecovery, true);
+  assert.ok(restored.warning);
+  assert.equal(storage.read(), raw);
+});

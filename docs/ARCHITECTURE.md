@@ -10,6 +10,7 @@ Carbon Commons is a browser-local educational calculator. It has no account syst
 4. A valid draft is checked by `business.js` or `model.js`, then committed through `workspace.js`. The app rerenders results from that valid input, not from partially edited text.
 5. `format.js` controls display rounding, signs, units and the distinction between genuine zero and small nonzero values. It does not change model inputs or CSV precision.
 6. CSV exporters recompute from validated inputs rather than trusting editable result objects or labels. Both exporters include the release identifier from `version.js`; it must match `package.json`.
+7. `comparison.js` validates and recomputes one lab's saved records independently of the working form. `comparison-view.js` escapes saved metadata and renders captioned, keyboard-scrollable tables. The controller holds the chosen reference per lab in memory; changing it does not write browser storage. Comparison CSVs also include `version.js` and recompute from inputs.
 
 ```mermaid
 flowchart LR
@@ -35,7 +36,7 @@ This is browser storage, not a transactional collaboration system. Very close si
 ## Presentation and navigation
 
 - HTML interpolation of stored names and IDs is escaped. Numerical inputs are validated before rendering.
-- Both data tables expose named, focusable scroll regions. Mobile metric cards stack instead of shrinking critical result text; paired monetary inputs stack on narrow phones so their amounts remain readable.
+- All data tables expose named, focusable scroll regions. Mobile metric cards stack instead of shrinking critical result text; paired monetary inputs stack on narrow phones so their amounts remain readable.
 - Invalid fields point to the explanatory error. The last valid results are explicitly marked until the draft is repaired.
 - Imported slider values retain their original precision until changed. The first arrow key moves in the requested direction to the next supported increment. Each slider also tracks its previous draft value so a native input change, including an accessibility value change, cannot reverse direction when snapped to the supported grid. The incoming value is captured before assigning a numeric step, which may sanitize the control immediately.
 - Navigation cancels pending result announcements and clipboard fallback UI. A delayed clipboard failure cannot open a stale copy field on another route.
@@ -57,3 +58,5 @@ The local preview server is a development tool bound to loopback. It validates l
 Run `npm test` and `npm run check` from the repository. Tests cover independently calculated model examples, numerical edge cases, CSV fidelity/version metadata, strict state validation, explicit storage recovery, multi-tab reconciliation and preview-server containment. The UI event tests use a small DOM port to exercise real handlers; they are not a layout or native-browser emulator.
 
 For UI changes, also use the actual browser: edit an input to an invalid draft, move a slider, repair the input, save/load/remove a case, export CSV, copy a link, change labs, and navigate by keyboard. Check both 320px and 375px layouts, focusable horizontal tables, readable labels, and console errors. Verify remote and local deployment assets after release. These checks complement independent Claude review; neither model review nor passing unit tests replaces the browser pass.
+
+For comparisons, save at least two cases, change the reference by keyboard, export with an invalid current draft, remove the reference, switch labs and reload. Check that only saved inputs appear in the CSV and that selecting a reference preserves focus and stored assumptions. See [comparison behavior and API](COMPARISONS.md).

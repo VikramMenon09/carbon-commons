@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { APP_VERSION } from "../dist/version.js";
 import {
   BUSINESS_DEFAULTS,
   calculateBusiness,
@@ -163,7 +164,7 @@ test("business CSV exports units and explicit undefined payback/margins", () => 
   const csv = businessToCSV(
     calculateBusiness({ revenue: 0, annualSavings: 0, carbonPrice: 0 }),
   );
-  assert.match(csv, /(?:^|\r\n)App version,1\.1\.0\r\n/);
+  assert.ok(csv.split("\r\n").includes(`App version,${APP_VERSION}`));
   assert.match(csv, /Baseline emissions \(tonnes CO2e\/year\),250/);
   assert.match(
     csv,

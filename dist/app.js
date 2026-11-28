@@ -6,6 +6,8 @@ import {
 } from "./business.js";
 import { buildHash, parseHash, defaults, STORAGE_KEY } from "./state.js";
 import { createWorkspace } from "./workspace.js";
+import { buildComparison, comparisonToCSV } from "./comparison.js";
+import { comparisonMarkup } from "./comparison-view.js";
 import {
   number as num,
   money,
@@ -73,6 +75,7 @@ let toastTimer;
 let announcementTimer;
 let shareRequest = 0;
 let shareFallback = null;
+const comparisonReferences = { business: null, policy: null };
 const presets = {
   business: [
     {
@@ -352,8 +355,10 @@ function renderSaved() {
               : calculateScenario(s.input);
           return `<article class="saved-item"><h3>${esc(s.name)}</h3><p>${formats.carbonPrice(s.input.carbonPrice)}${mode === "business" ? ` · ${formats.reductionPercent(s.input.reductionPercent)} lower emissions` : ` · ${formats.rebateShare(s.input.rebateShare)} returned`}</p><div class="saved-number">${cash(mode === "business" ? r.annualBenefit : r.dividend)}</div><p>${mode === "business" ? "annual cash benefit" : "annual household dividend"}<br>${mode === "business" ? (r.paybackYears === null ? "No finite payback" : years(r.paybackYears) + " years simple payback") : pct(r.reductionRate * 100) + " modeled emissions cut"}</p><div class="saved-actions"><button type="button" data-load="${esc(s.id)}" aria-label="Load ${esc(s.name)}">Load</button><button type="button" data-remove="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">Remove</button></div></article>`;
         })
-        .join("")}</div>`
+        .join("")}</div><div id="comparison-content"></div>`
     : '<p class="empty-saved">A useful comparison starts with one scenario. Adjust your assumptions, then select “Save scenario.”</p>';
+  if (saved.length) renderComparison();
+  else comparisonReferences[mode] = null;
   document.querySelectorAll("[data-load]").forEach((b) =>
     b.addEventListener("click", () => {
       const found = state.saved.find((s) => s.id === b.dataset.load);
@@ -373,6 +378,32 @@ function renderSaved() {
       toast("Saved scenario removed.");
     }),
   );
+}
+function renderComparison() {
+  const saved = state.saved.filter((item) => item.mode === mode);
+  if (saved.length < 2) {
+    $("#comparison-content").innerHTML = '<p class="comparison-explanation">Save a second case to compare every assumption and the main outcomes, then export the comparison.</p>';
+    comparisonReferences[mode] = saved[0]?.id ?? null;
+    return;
+  }
+  if (!saved.some((item) => item.id === comparisonReferences[mode]))
+    comparisonReferences[mode] = saved[0].id;
+  const comparison = buildComparison(mode, saved, comparisonReferences[mode]);
+  $("#comparison-content").innerHTML = comparisonMarkup(comparison);
+  $("#comparison-reference").addEventListener("change", (event) => {
+    const selected = state.saved.filter((item) => item.mode === mode)
+      .find((_, index) => String(index) === event.target.value);
+    if (!selected) return;
+    comparisonReferences[mode] = selected.id;
+    renderComparison();
+    $("#comparison-reference").focus();
+    toast("Comparison reference updated. Saved assumptions are unchanged.");
+  });
+  $("#download-comparison").addEventListener("click", () => {
+    const records = state.saved.filter((item) => item.mode === mode);
+    downloadCSV(comparisonToCSV(mode, records, comparisonReferences[mode]), "comparison");
+    toast("Saved comparison CSV exported with inputs, differences, units, and app version.");
+  });
 }
 function saveScenario() {
   const id =
@@ -398,17 +429,20 @@ function saveScenario() {
 function download() {
   const csv =
     mode === "business" ? businessToCSV(current) : scenarioToCSV(current);
+  downloadCSV(csv, "scenario");
+  toast("Scenario CSV exported with inputs and units.");
+}
+function downloadCSV(csv, kind) {
   const url = URL.createObjectURL(
     new Blob([csv], { type: "text/csv;charset=utf-8" }),
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = `carbon-commons-${mode}-scenario.csv`;
+  a.download = `carbon-commons-${mode}-${kind}.csv`;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast("Scenario CSV exported with inputs and units.");
 }
 function dismissShareFallback(restoreFocus = false) {
   const area = shareFallback;
