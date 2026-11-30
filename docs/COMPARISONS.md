@@ -1,6 +1,6 @@
 # Compare saved scenarios
 
-Carbon Commons 1.2.0 compares hypothetical cases within the business lab or within the policy lab. It does not compare the two models with each other, rank investments, or infer causal effects. All dollar amounts remain illustrative USD without a calendar-year calibration.
+Carbon Commons compares hypothetical cases within the business lab or within the policy lab. It does not compare the two models with each other, rank investments, or infer causal effects. All dollar amounts remain illustrative USD without a calendar-year calibration.
 
 ## Use the comparison
 
@@ -27,6 +27,8 @@ Percentage rows use **percentage points**, not relative percentage growth. A reb
 
 “Not defined” is retained when a model ratio is undefined or cannot be represented as a finite number. A difference is also not defined if either input value is not defined or their subtraction overflows. It is never replaced by zero. For example, no annual benefit gives no finite simple payback; zero revenue gives no operating cash margin.
 
+Since 1.3.0, business comparisons include each case's analysis period, real discount rate, present value of benefits, net present value and undiscounted net cash flow. A positive discounted amount below the numerical range remains not defined, including its dependent totals and differences. Interpret investment results over compatible periods and rates: changing either changes the question. The comparison CSV includes these summaries and all assumptions; use the single-case CSV for the full annual ledger. See [timing conventions and examples](INVESTMENT.md).
+
 ### Independently worked business example
 
 Keep the default annual revenue of 1,000,000, operating costs of 800,000, emissions of 250 tonnes CO2e, carbon price of 50 per tonne, emissions reduction of 30%, and upfront investment of 50,000. Save one case with annual operating savings of 12,000 and another with 18,000.
@@ -48,7 +50,7 @@ comparisonToCSV(mode, records, referenceId)
 
 Each record has `id`, `name`, `mode` and complete `input` fields, as in saved browser records. Accept one to three records of one mode (`business` or `policy`), with distinct nonblank IDs and nonblank names of at most 80 JavaScript code units. Missing inputs, invalid model values, mixed modes, duplicate IDs, or an unknown explicit reference throw. An omitted reference uses the first record. The browser offers the comparison when at least two records exist.
 
-The result has ordered `cases` containing copied validated inputs, `referenceId`, a zero-based `referenceIndex`, and `rows`. Rows provide a stable `key`, `label`, `kind` (`input` or `output`), `format`, `unit`, `deltaUnit`, `values`, and `deltas`. Number arrays follow case order and contain finite numbers or `null`. Inputs are never mutated; caller-supplied result fields are ignored. The business matrix contains all seven assumptions and all twelve single-scenario export metrics. The policy matrix contains all four assumptions, eight aggregate results, and the five household net transfers. It is not a second export of every household field; complete inputs and the app version identify the model needed to reproduce them.
+The result has ordered `cases` containing copied validated inputs, `referenceId`, a zero-based `referenceIndex`, and `rows`. Rows provide a stable `key`, `label`, `kind` (`input` or `output`), `format`, `unit`, `deltaUnit`, `values`, and `deltas`. Number arrays follow case order and contain finite numbers or `null`. Inputs are never mutated; caller-supplied result fields are ignored. The business matrix contains all nine assumptions and all fifteen single-scenario summary metrics (the annual ledger is in the single-case CSV only). The policy matrix contains all four assumptions, eight aggregate results, and the five household net transfers. It is not a second export of every household field; complete inputs and the app version identify the model needed to reproduce them.
 
 The CSV exporter takes saved records and recomputes the matrix instead of trusting editable result rows. Metadata records the reference as a stable case ordinal and maps each ordinal to its ID and name. Structural headers use `Case 1`, `Case 2`, and `Case 3`; saved names never become formulas or structural field names. Metadata text has a literal `Name: ` or `ID: ` prefix, and CSV quoting escapes commas, double quotes and embedded newlines. Parsers recovering names or IDs should remove exactly that documented prefix, not trim arbitrary content. Browser downloads use UTF-8; isolated, invalid UTF-16 surrogate code units in hand-edited names or IDs become replacement characters during encoding. Ordinary Unicode text is preserved. Numeric cells retain full calculation precision and use `Not defined` for null values. Line endings are CRLF, including after the last row.
 

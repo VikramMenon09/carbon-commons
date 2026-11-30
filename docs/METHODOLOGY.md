@@ -88,6 +88,8 @@ The separate business calculator compares illustrative annual operating cash flo
 | `reductionPercent` | 0–100          |        30 | Assumed emissions reduction from the investment                                   |
 | `investment`       | 0–1 trillion   |    50,000 | Upfront investment in USD                                                         |
 | `annualSavings`    | 0–1 trillion   |    12,000 | Recurring operating savings in USD per year, **excluding** avoided carbon charges |
+| `horizonYears`     | Whole years 1–30 |         5 | Assumed period of constant annual benefits; not a verified asset life |
+| `discountRate`     | 0–100          |         0 | User-chosen annual real discount rate in percent; not a suggested rate |
 
 ```text
 avoidedTonnes = annualTonnes × reductionPercent / 100
@@ -109,6 +111,8 @@ The API names `baselineProfit` and `futureProfit` refer only to the simplified *
 At the defaults, baseline carbon cost is USD 12,500/year, avoided emissions are 75 tonnes/year, and the future carbon cost is USD 8,750/year. The assumed USD 12,000 operating savings plus USD 3,750 avoided carbon charge produce USD 15,750/year in benefit. Simple payback is approximately 3.17 years; the first-year incremental cash flow after the USD 50,000 investment is minus USD 34,250. This follows from the chosen numbers and is not an expected return.
 
 Simple payback assumes constant annual savings and carbon charges, ignores time value of money, and does not test whether benefits persist for the asset's lifetime. It is not NPV, IRR or a recommendation to invest. No depreciation, financing, taxation, grants, revenue changes, maintenance changes beyond the supplied savings, policy exemptions, coverage rules, or implementation risk are modeled. The calculator does not verify the reduction or savings inputs. Savings can exceed costs because the inputs are independent; users must check the consistency of their own scenario.
+
+The separate [investment timeline](INVESTMENT.md) discounts constant annual benefits at each year end and subtracts the upfront investment at year zero. It adds present value of benefits, net present value, undiscounted net cash flow and a complete annual ledger. The original annual outputs and simple payback keep their definitions. Cash flows use illustrative constant USD; the chosen discount rate is real, excluding inflation. No terminal value, replacements or changing annual benefits are inferred.
 
 When annual benefit is zero, payback is `null` (no finite payback), even if the investment is also zero. A zero investment with positive benefit gives a zero-year payback. Both margins are `null` when revenue is zero. Derived ratios also return `null` if they overflow JavaScript's finite number range, or if a nonzero ratio is too small to represent. These states export as `Not defined`; a representable small positive payback is preserved in scientific notation rather than rounded to zero. Thus `null` means no finite representable ratio, not exclusively a zero-denominator case.
 

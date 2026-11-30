@@ -106,6 +106,28 @@ const policyCases = () => [
   }),
 ];
 
+test("business comparisons retain distinct periods and rates in summaries and CSV", () => {
+  const records = [
+    saved("business", "two-years-discounted", { carbonPrice: 0, annualSavings: 60, investment: 100, horizonYears: 2, discountRate: 100 }),
+    saved("business", "three-years-undiscounted", { carbonPrice: 0, annualSavings: 60, investment: 100, horizonYears: 3, discountRate: 0 }),
+  ];
+  const rows = rowMap(buildComparison("business", records));
+  assert.deepEqual(rows.get("input.horizonYears").values, [2, 3]);
+  assert.deepEqual(rows.get("input.discountRate").values, [100, 0]);
+  assert.equal(rows.get("input.discountRate").deltaUnit, "percentage points");
+  assert.deepEqual(rows.get("presentValueBenefits").values, [45, 180]);
+  assert.deepEqual(rows.get("netPresentValue").values, [-55, 80]);
+  assert.deepEqual(rows.get("netPresentValue").deltas, [0, 135]);
+  const csv = comparisonToCSV("business", records);
+  assert.match(csv, /input\.horizonYears[^\r\n]*,2,0,3,1/);
+  assert.match(csv, /netPresentValue[^\r\n]*,-55,0,80,135/);
+  records[0].input.annualSavings = Number.MIN_VALUE;
+  const unavailable = rowMap(buildComparison("business", records));
+  assert.deepEqual(unavailable.get("netPresentValue").values, [null, 80]);
+  assert.deepEqual(unavailable.get("netPresentValue").deltas, [null, null]);
+  assert.match(comparisonToCSV("business", records), /netPresentValue[^\r\n]*,Not defined,Not defined,80,Not defined/);
+});
+
 test("business comparison has all independently calculated inputs, outputs and signed differences", () => {
   const comparison = buildComparison("business", businessCases());
   const rows = rowMap(comparison);
@@ -117,6 +139,8 @@ test("business comparison has all independently calculated inputs, outputs and s
     "input.reductionPercent": [50, 25, -25],
     "input.investment": [200, 100, -100],
     "input.annualSavings": [50, 10, -40],
+    "input.horizonYears": [5, 5, 0],
+    "input.discountRate": [0, 0, 0],
     baselineCarbonCost: [200, 200, 0],
     remainingTonnes: [5, 6, 1],
     avoidedTonnes: [5, 2, -3],
@@ -129,6 +153,9 @@ test("business comparison has all independently calculated inputs, outputs and s
     yearOneNetBenefit: [-50, -40, 10],
     baselineMargin: [20, 25, 5],
     futureMargin: [35, 30, -5],
+    presentValueBenefits: [750, 300, -450],
+    netPresentValue: [550, 200, -350],
+    undiscountedNetBenefit: [550, 200, -350],
   };
   assert.deepEqual([...rows.keys()], Object.keys(expected));
   for (const [key, [first, second, difference]] of Object.entries(expected)) {

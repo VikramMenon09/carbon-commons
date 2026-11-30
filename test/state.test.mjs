@@ -391,3 +391,192 @@ test("saved names are checked for blankness after truncation while original stor
   assert.ok(restored.warning);
   assert.equal(storage.read(), raw);
 });
+
+function legacyBusiness(overrides = {}) {
+  return {
+    revenue: 600000,
+    operatingCost: 420000,
+    annualTonnes: 125,
+    carbonPrice: 0,
+    reductionPercent: 0,
+    investment: 30000,
+    annualSavings: 0,
+    ...overrides,
+  };
+}
+
+function legacyHash(input) {
+  return `#business?${new URLSearchParams(Object.entries(input))}`;
+}
+
+test("complete seven-input working values and cards upgrade only in memory without a recovery warning", () => {
+  const working = Object.freeze(legacyBusiness());
+  const cardInput = Object.freeze(legacyBusiness({ carbonPrice: 80 }));
+  const data = {
+    version: 1,
+    business: working,
+    policy: { ...DEFAULTS, response: 25 },
+    saved: [saved("business", "older-business", cardInput), saved("policy", "policy-card")],
+  };
+  const raw = JSON.stringify(data);
+  let writes = 0;
+  const storage = {
+    getItem: () => raw,
+    setItem() { writes++; throw new Error("Reading must not write"); },
+  };
+  const loaded = loadState(storage);
+  assert.equal(loaded.requiresRecovery, false);
+  assert.equal(loaded.warning, "");
+  assert.equal(writes, 0);
+  assert.equal(storage.getItem(STORAGE_KEY), raw);
+  assert.deepEqual(loaded.state.business, { ...working, horizonYears: 5, discountRate: 0 });
+  assert.deepEqual(loaded.state.saved[0], saved("business", "older-business", {
+    ...cardInput, horizonYears: 5, discountRate: 0,
+  }));
+  assert.deepEqual(loaded.state.saved[1], data.saved[1]);
+  assert.deepEqual(loaded.state.policy, data.policy);
+  assert.equal(Object.keys(working).length, 7);
+  assert.equal(Object.keys(cardInput).length, 7);
+  assert.equal(JSON.stringify(data), raw);
+});
+
+test("legacy share links upgrade fixed defaults while new nine-input links round-trip explicitly", () => {
+  const legacy = Object.freeze(legacyBusiness());
+  assert.deepEqual(parseHash(legacyHash(legacy)), {
+    mode: "business", input: { ...legacy, horizonYears: 5, discountRate: 0 }, error: "",
+  });
+  const current = Object.freeze({ ...legacy, horizonYears: 12, discountRate: 7.25 });
+  const before = JSON.stringify(current);
+  const hash = buildHash("business", current);
+  const params = new URLSearchParams(hash.split("?")[1]);
+  assert.equal([...params].length, 9);
+  assert.equal(params.get("horizonYears"), "12");
+  assert.equal(params.get("discountRate"), "7.25");
+  assert.deepEqual(parseHash(hash), { mode: "business", input: current, error: "" });
+  assert.deepEqual(validateInput("business", current), current);
+  assert.equal(JSON.stringify(current), before);
+  assert.throws(() => validateInput("business", legacy));
+  assert.throws(() => buildHash("business", legacy));
+});
+
+test("current working values and saved cards retain their distinct discount assumptions without a read-time write", () => {
+  const business = {
+    ...legacyBusiness(),
+    horizonYears: 30,
+    discountRate: 100,
+  };
+  const savedInput = {
+    ...legacyBusiness(),
+    horizonYears: 1,
+    discountRate: 0.0000001,
+  };
+  const data = {
+    ...freshState(),
+    business,
+    saved: [saved("business", "one-year", savedInput)],
+  };
+  const raw = JSON.stringify(data);
+  let writes = 0;
+  const storage = {
+    getItem: () => raw,
+    setItem() {
+      writes++;
+      throw new Error("Reading must not write");
+    },
+  };
+  assert.deepEqual(loadState(storage), {
+    state: data,
+    warning: "",
+    requiresRecovery: false,
+  });
+  assert.equal(writes, 0);
+  assert.equal(storage.getItem(STORAGE_KEY), raw);
+  assert.deepEqual(parseHash(buildHash("business", savedInput)), {
+    mode: "business",
+    input: savedInput,
+    error: "",
+  });
+});
+
+test("partial or invalid discounting fields and incomplete old inputs never receive legacy defaults", () => {
+  const malformed = [
+    { ...legacyBusiness(), horizonYears: 5 },
+    { ...legacyBusiness(), discountRate: 0 },
+    { ...legacyBusiness(), horizonYears: null, discountRate: 0 },
+    { ...legacyBusiness(), horizonYears: 5, discountRate: null },
+    { ...legacyBusiness(), horizonYears: 1.5, discountRate: 0 },
+    { ...legacyBusiness(), horizonYears: 0, discountRate: 0 },
+    { ...legacyBusiness(), horizonYears: 31, discountRate: 0 },
+    { ...legacyBusiness(), horizonYears: 5, discountRate: -1 },
+    { ...legacyBusiness(), horizonYears: 5, discountRate: 101 },
+    legacyBusiness({ annualTonnes: null }),
+    legacyBusiness({ annualSavings: "0" }),
+    legacyBusiness({ carbonPrice: -1 }),
+  ];
+  for (const key of Object.keys(legacyBusiness())) {
+    const input = legacyBusiness();
+    delete input[key];
+    malformed.push(input, { ...input, horizonYears: 5, discountRate: 0 });
+  }
+  for (const input of malformed) {
+    const data = { ...freshState(), business: input, saved: [saved("business", "bad-card", input), saved("policy", "good-card")] };
+    const raw = JSON.stringify(data);
+    const storage = memoryStorage(raw);
+    const loaded = loadState(storage);
+    assert.equal(loaded.requiresRecovery, true, raw);
+    assert.ok(loaded.warning, raw);
+    assert.deepEqual(loaded.state.business, BUSINESS_DEFAULTS, raw);
+    assert.deepEqual(loaded.state.saved, [saved("policy", "good-card")], raw);
+    assert.equal(storage.read(), raw);
+    assert.throws(() => validateInput("business", input));
+  }
+});
+
+test("legacy storage with unknown metadata retains recovery protection", () => {
+  const input = legacyBusiness({ note: "Do not silently discard this older note" });
+  const raw = JSON.stringify({ ...freshState(), business: input, saved: [saved("business", "older-with-note", input)] });
+  const storage = memoryStorage(raw);
+  const loaded = loadState(storage);
+  assert.equal(loaded.requiresRecovery, true);
+  assert.ok(loaded.warning);
+  assert.deepEqual(loaded.state.business, { ...legacyBusiness(), horizonYears: 5, discountRate: 0 });
+  assert.equal(loaded.state.saved.length, 1);
+  assert.equal(loaded.state.saved[0].input.horizonYears, 5);
+  assert.equal(storage.read(), raw);
+});
+
+test("business links reject missing, null, invalid and repeated new parameters", () => {
+  const old = legacyHash(legacyBusiness());
+  const current = buildHash("business", { ...legacyBusiness(), horizonYears: 5, discountRate: 0 });
+  const cases = [
+    old + "&horizonYears=5",
+    old + "&discountRate=0",
+    current + "&horizonYears=5",
+    current + "&discountRate=0",
+    current + "&%68orizonYears=6",
+    old + "&revenue=600000",
+    current.replace("horizonYears=5", "horizonYears="),
+    current.replace("horizonYears=5", "horizonYears=null"),
+    current.replace("horizonYears=5", "horizonYears=1.5"),
+    current.replace("horizonYears=5", "horizonYears=31"),
+    current.replace("discountRate=0", "discountRate="),
+    current.replace("discountRate=0", "discountRate=null"),
+    current.replace("discountRate=0", "discountRate=NaN"),
+    current.replace("discountRate=0", "discountRate=Infinity"),
+    current.replace("discountRate=0", "discountRate=101"),
+  ];
+  for (const key of Object.keys(legacyBusiness())) {
+    const params = new URLSearchParams(old.split("?")[1]);
+    params.delete(key);
+    cases.push(`#business?${params}`);
+    params.set("horizonYears", "5");
+    params.set("discountRate", "0");
+    cases.push(`#business?${params}`);
+  }
+  for (const hash of cases) {
+    const parsed = parseHash(hash);
+    assert.equal(parsed.mode, "business");
+    assert.equal(parsed.input, null, hash);
+    assert.ok(parsed.error, hash);
+  }
+});

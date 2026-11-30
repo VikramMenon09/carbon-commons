@@ -11,6 +11,7 @@ Carbon Commons is a browser-local educational calculator. It has no account syst
 5. `format.js` controls display rounding, signs, units and the distinction between genuine zero and small nonzero values. It does not change model inputs or CSV precision.
 6. CSV exporters recompute from validated inputs rather than trusting editable result objects or labels. Both exporters include the release identifier from `version.js`; it must match `package.json`.
 7. `comparison.js` validates and recomputes one lab's saved records independently of the working form. `comparison-view.js` escapes saved metadata and renders captioned, keyboard-scrollable tables. The controller holds the chosen reference per lab in memory; changing it does not write browser storage. Comparison CSVs also include `version.js` and recompute from inputs.
+8. `business.js` passes its annual benefit and timing assumptions to the pure `investment.js` module. `investment-view.js` presents that ledger without recalculating it: three totals, discounted/undiscounted chart paths, and every annual row. An unrepresentable discounted value remains `null` through summaries, display and exports.
 
 ```mermaid
 flowchart LR
@@ -26,6 +27,8 @@ flowchart LR
 ## State and ownership
 
 `state.js` validates the complete version-1 storage shape and shared-link inputs. It returns valid records that can be recovered, a warning, and `requiresRecovery` if anything was unreadable, dropped, repaired, or unrecognized. Reading never writes a repaired payload back.
+
+Version 1.3 adds two business inputs while retaining storage schema 1 and its key. Complete valid legacy seven-input records and links gain a five-year period and 0% discount rate in memory when **both** new fields are absent. This known compatibility upgrade needs no recovery warning. A partial upgrade, invalid input or unknown stored metadata keeps the existing recovery behavior. Public validation and newly created links require all nine fields. Reading legacy data alone never writes it; a later deliberate valid edit follows normal workspace persistence.
 
 `workspace.js` owns persistence decisions. The visible working scenario can remain stable while another tab updates browser storage. Before an ordinary write, it reads the latest valid stored snapshot and applies only the relevant lab or saved-card operation. Thus changing business revenue does not overwrite a newer policy scenario, and saving/removing a card does not blindly replace another tab's card list.
 

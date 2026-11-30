@@ -17,7 +17,7 @@ test("comparison labels remain text and tables identify each row, column and ref
   assert.match(html, /&lt;img src=x onerror=&quot;bad\(\)&quot;&gt;/);
   assert.match(html, /O&#39;Brien &amp; Co\./);
   assert.equal((html.match(/<caption>/g) || []).length, 2);
-  assert.equal((html.match(/scope="row"/g) || []).length, 19);
+  assert.equal((html.match(/scope="row"/g) || []).length, 24);
   assert.equal((html.match(/scope="col"/g) || []).length, 6);
   assert.equal((html.match(/tabindex="0" role="region"/g) || []).length, 2);
   assert.match(html, /Reference scenario/);
@@ -42,5 +42,6 @@ test("policy percentage differences are labeled in percentage points", () => {
   ]));
   assert.match(html, /Change: \+25 percentage points/);
   assert.match(html, /relative growth rates/);
+  assert.doesNotMatch(html, /Compare investment results/);
   assert.equal((html.match(/scope="row"/g) || []).length, 17);
 });

@@ -184,3 +184,113 @@ test("refresh updates saved cards and inactive lab without replacing the active 
   assert.equal(first.state.policy.carbonPrice, 99);
   assert.equal(first.state.saved[0].id, "remote-card");
 });
+
+function legacyWorkspaceData() {
+  const business = {
+    revenue: 800000,
+    operatingCost: 600000,
+    annualTonnes: 90,
+    carbonPrice: 80,
+    reductionPercent: 25,
+    investment: 40000,
+    annualSavings: 10000,
+  };
+  return {
+    ...freshState(),
+    business,
+    saved: [{ id: "older-business", mode: "business", name: "Earlier comparison", input: { ...business } }],
+  };
+}
+
+test("opening and refreshing an older workspace upgrades in memory without writing or pausing normal actions", () => {
+  const data = legacyWorkspaceData();
+  const raw = JSON.stringify(data);
+  const storage = memoryStorage(raw);
+  const workspace = createWorkspace(storage);
+  assert.equal(workspace.requiresRecovery, false);
+  assert.equal(workspace.warning, "");
+  assert.equal(storage.writes, 0);
+  assert.equal(storage.raw, raw);
+  assert.deepEqual(workspace.state.business, { ...data.business, horizonYears: 5, discountRate: 0 });
+  assert.deepEqual(workspace.state.saved[0].input, workspace.state.business);
+  workspace.refresh("business");
+  assert.equal(storage.writes, 0);
+  assert.equal(storage.raw, raw);
+  assert.deepEqual(workspace.saveScenario("business", workspace.state.business, "duplicate-of-legacy"), {
+    outcome: "duplicate", persisted: true,
+  });
+  assert.equal(storage.writes, 0, "Recognizing an older duplicate must not write a migration.");
+  const changedPolicy = { ...workspace.state.policy, carbonPrice: 75 };
+  assert.equal(workspace.updateScenario("policy", changedPolicy), true);
+  assert.equal(storage.writes, 1, "Only the ordinary user action authorizes persistence.");
+  const persisted = JSON.parse(storage.raw);
+  assert.deepEqual(persisted.business, { ...data.business, horizonYears: 5, discountRate: 0 });
+  assert.equal(persisted.saved[0].id, "older-business");
+  assert.equal(persisted.saved[0].input.horizonYears, 5);
+  assert.equal(persisted.saved[0].input.discountRate, 0);
+  assert.equal(Object.keys(data.business).length, 7);
+});
+
+test("legacy tabs merge new discounting scenarios and cards using a fresh normalized read", () => {
+  const storage = memoryStorage(JSON.stringify(legacyWorkspaceData()));
+  const first = createWorkspace(storage);
+  const second = createWorkspace(storage);
+  assert.equal(storage.writes, 0);
+  second.updateScenario("business", { ...second.state.business, horizonYears: 20, discountRate: 9 });
+  second.saveScenario("business", second.state.business, "remote-discounted");
+  first.updateScenario("policy", { ...first.state.policy, carbonPrice: 125 });
+  let persisted = JSON.parse(storage.raw);
+  assert.equal(persisted.business.horizonYears, 20);
+  assert.equal(persisted.business.discountRate, 9);
+  assert.equal(persisted.policy.carbonPrice, 125);
+  assert.deepEqual(persisted.saved.map((card) => card.id), ["older-business", "remote-discounted"]);
+  assert.equal(persisted.saved[0].input.horizonYears, 5);
+  assert.equal(persisted.saved[1].input.horizonYears, 20);
+  assert.equal(first.state.business.discountRate, 9);
+  const third = createWorkspace(storage);
+  const supplied = Object.freeze({ ...third.state.business, horizonYears: 25, discountRate: 3.25 });
+  third.updateScenario("business", supplied);
+  assert.equal(supplied.horizonYears, 25);
+  assert.equal(supplied.discountRate, 3.25);
+  persisted = JSON.parse(storage.raw);
+  assert.equal(persisted.business.horizonYears, 25);
+  assert.equal(persisted.business.discountRate, 3.25);
+});
+
+test("partly missing discounting fields still pause writes and preserve older cards for recovery", () => {
+  const data = legacyWorkspaceData();
+  data.business.horizonYears = 5;
+  const raw = JSON.stringify(data);
+  const storage = memoryStorage(raw);
+  const workspace = createWorkspace(storage);
+  assert.equal(workspace.requiresRecovery, true);
+  assert.ok(workspace.warning);
+  assert.equal(workspace.state.saved.length, 1);
+  assert.equal(workspace.state.saved[0].input.horizonYears, 5);
+  assert.equal(workspace.state.saved[0].input.discountRate, 0);
+  workspace.updateScenario("business", { ...workspace.state.business, horizonYears: 10, discountRate: 4 });
+  workspace.refresh("business");
+  assert.equal(storage.raw, raw);
+  assert.equal(storage.writes, 0);
+  assert.equal(workspace.requiresRecovery, true);
+});
+
+test("new workspace actions require all nine inputs and distinguish discounting assumptions", () => {
+  const storage = memoryStorage(JSON.stringify(legacyWorkspaceData()));
+  const workspace = createWorkspace(storage);
+  const original = { ...workspace.state.business };
+  for (const key of ["horizonYears", "discountRate"]) {
+    const partial = { ...original };
+    delete partial[key];
+    assert.throws(() => workspace.updateScenario("business", partial));
+    assert.throws(() => workspace.saveScenario("business", partial, `missing-${key}`));
+  }
+  assert.equal(storage.writes, 0);
+  assert.deepEqual(workspace.state.business, original);
+  const input = Object.freeze({ ...original, horizonYears: 10, discountRate: 0 });
+  assert.equal(workspace.saveScenario("business", input, "longer-horizon").outcome, "saved");
+  assert.equal(workspace.saveScenario("business", { ...original, discountRate: 7 }, "discounted").outcome, "saved");
+  assert.equal(workspace.state.saved.length, 3);
+  assert.equal(input.horizonYears, 10);
+  assert.equal(input.discountRate, 0);
+});
