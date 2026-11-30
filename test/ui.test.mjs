@@ -82,6 +82,8 @@ async function appHarness(
     reductionPercent: "Emissions reduction",
     investment: "Upfront cost",
     annualSavings: "Yearly savings",
+    horizonYears: "Analysis period",
+    discountRate: "Annual real discount rate",
   };
   const controls = Object.entries(values).map(([name, value]) => {
     const control = node(`#${name}`);
@@ -91,9 +93,9 @@ async function appHarness(
       type: ["carbonPrice", "reductionPercent"].includes(name)
         ? "range"
         : "number",
-      min: "0",
+      min: name === "horizonYears" ? "1" : "0",
       max:
-        name === "carbonPrice"
+        name === "horizonYears" ? "30" : name === "discountRate" ? "100" : name === "carbonPrice"
           ? "200"
           : name === "reductionPercent"
             ? "100"
@@ -112,7 +114,8 @@ async function appHarness(
         valid:
           Number.isFinite(control.valueAsNumber) &&
           control.valueAsNumber >= Number(control.min) &&
-          control.valueAsNumber <= Number(control.max),
+          control.valueAsNumber <= Number(control.max) &&
+          (name !== "horizonYears" || Number.isInteger(control.valueAsNumber)),
       }),
     });
     if (controlFormats[name]) {
@@ -232,6 +235,46 @@ async function appHarness(
     restore,
   };
 }
+
+test("timing edits preserve valid results until repaired and flow through saving, sharing and CSV", async () => {
+  let copied;
+  const app = await appHarness(undefined, { writeText: async (text) => { copied = text; } });
+  try {
+    app.input("carbonPrice", 0);
+    app.input("annualSavings", 60);
+    app.input("investment", 100);
+    app.input("horizonYears", 2);
+    app.input("discountRate", 100);
+    const valid = app.node("#result-content").innerHTML;
+    assert.match(valid, /data-investment-result="npv">−\$55</);
+    const stored = app.raw;
+    for (const [key, bad, good] of [["horizonYears", 2.5, 2], ["discountRate", 101, 100]]) {
+      app.input(key, bad);
+      if (key === "horizonYears") assert.match(app.node("#form-error").textContent, /whole number of years from 1 to 30/);
+      assert.equal(app.node("#download").disabled, true);
+      assert.equal(app.node("#share").disabled, true);
+      assert.equal(app.node("#save-scenario").disabled, true);
+      assert.equal(app.node("#result-content").innerHTML, valid);
+      assert.equal(app.raw, stored);
+      app.input(key, good);
+      assert.equal(app.node("#download").disabled, false);
+    }
+    app.click("#save-scenario");
+    const saved = JSON.parse(app.raw).saved[0].input;
+    assert.equal(saved.horizonYears, 2);
+    assert.equal(saved.discountRate, 100);
+    await app.click("#share");
+    assert.match(copied, /horizonYears=2&discountRate=100/);
+    app.click("#download");
+    const csv = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.match(csv, /Net present value[^\r\n]*,-55/);
+    app.runTimers();
+    assert.match(app.node("#result-announcement").textContent, /over 2 years at 100 percent/);
+    app.input("discountRate", 0.25);
+    app.runTimers();
+    assert.match(app.node("#result-announcement").textContent, /at 0.25 percent/);
+  } finally { app.restore(); }
+});
 
 test("range labels track a draft while invalid fields keep the last valid result, then recover together", async () => {
   const app = await appHarness();

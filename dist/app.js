@@ -8,6 +8,7 @@ import { buildHash, parseHash, defaults, STORAGE_KEY } from "./state.js";
 import { createWorkspace } from "./workspace.js";
 import { buildComparison, comparisonToCSV } from "./comparison.js";
 import { comparisonMarkup } from "./comparison-view.js";
+import { investmentMarkup } from "./investment-view.js";
 import {
   number as num,
   money,
@@ -20,6 +21,7 @@ import {
   spokenPercent,
   tonnes,
   controlFormats as formats,
+  inputNumber,
 } from "./format.js";
 import {
   readDraft,
@@ -87,6 +89,7 @@ const presets = {
       id: "cafe",
       label: "Neighborhood café",
       input: {
+        ...BUSINESS_DEFAULTS,
         revenue: 400000,
         operatingCost: 340000,
         annualTonnes: 40,
@@ -100,6 +103,7 @@ const presets = {
       id: "studio",
       label: "Digital studio",
       input: {
+        ...BUSINESS_DEFAULTS,
         revenue: 600000,
         operatingCost: 480000,
         annualTonnes: 15,
@@ -191,7 +195,7 @@ function range(key, label, min, max, step, format, help = "") {
   return `<div class="field"><div class="range-heading"><label for="${key}">${label}</label><output id="${key}-value" for="${key}">${format(value)}</output></div><input type="range" id="${key}" name="${key}" min="${min}" max="${max}" step="${onStep ? step : "any"}" data-step="${step}" data-previous-value="${value}" value="${value}" aria-valuetext="${esc(format(value))}" ${help ? `aria-describedby="${key}-help"` : ""}><div class="range-endpoints"><span>${format(min)}</span><span>${format(max)}</span></div>${help ? `<small id="${key}-help">${help}</small>` : ""}</div>`;
 }
 function businessForm() {
-  return `<p class="form-section-label">Your business · annual figures</p><div class="field-row">${field("revenue", "Revenue", { prefix: "$" })}${field("operatingCost", "Operating costs", { prefix: "$" })}</div>${field("annualTonnes", "Baseline emissions", { suffix: "t CO₂e", max: 1e9, help: "Total annual emissions assumed subject to the charge." })}${range("carbonPrice", "Carbon price", 0, 200, 5, formats.carbonPrice)}<div class="form-divider"></div><p class="form-section-label">Your lower-carbon investment</p>${range("reductionPercent", "Emissions reduction", 0, 100, 1, formats.reductionPercent)}<div class="field-row">${field("investment", "Upfront cost", { prefix: "$" })}${field("annualSavings", "Yearly savings", { prefix: "$" })}</div><p class="form-help">Operating costs and savings exclude carbon charges. Enter savings net of extra maintenance costs.</p>`;
+  return `<p class="form-section-label">Your business · annual figures</p><div class="field-row">${field("revenue", "Revenue", { prefix: "$" })}${field("operatingCost", "Operating costs", { prefix: "$" })}</div>${field("annualTonnes", "Baseline emissions", { suffix: "t CO₂e", max: 1e9, help: "Total annual emissions assumed subject to the charge." })}${range("carbonPrice", "Carbon price", 0, 200, 5, formats.carbonPrice)}<div class="form-divider"></div><p class="form-section-label">Your lower-carbon investment</p>${range("reductionPercent", "Emissions reduction", 0, 100, 1, formats.reductionPercent)}<div class="field-row">${field("investment", "Upfront cost", { prefix: "$" })}${field("annualSavings", "Yearly savings", { prefix: "$" })}</div><p class="form-help">Operating costs and savings exclude carbon charges. Enter savings net of extra maintenance costs.</p><div class="form-divider"></div><p class="form-section-label">Timing of the investment</p><div class="field-row">${field("horizonYears", "Analysis period", { suffix: "years", min: 1, max: 30, step: 1, help: "Whole years of constant benefits, from 1 to 30." })}${field("discountRate", "Annual real discount rate", { suffix: "%", max: 100, help: "Your assumption for constant-dollar cash flows; 0% applies no discounting." })}</div><p class="form-help">Choose a period and rate for your scenario. The 5-year and 0% defaults are illustrative.</p>`;
 }
 function policyForm() {
   return `<p class="form-section-label">Design a carbon price</p>${range("carbonPrice", "Carbon price", 0, 200, 5, formats.carbonPrice)}${range("rebateShare", "Revenue returned", 0, 100, 5, formats.rebateShare, "An equal annual dividend for every household.")}<div class="form-divider"></div><p class="form-section-label">Explore the assumptions</p>${range("response", "Reduction at $100/t", 0, 40, 1, formats.response, "An assumed response, not a measured forecast. It scales with the carbon price.")} ${range("householdSize", "Average household size", 1, 6, 0.1, formats.householdSize, "Scales each group’s emissions. Incomes stay fixed.")}`;
@@ -202,7 +206,7 @@ function renderLab() {
   );
   activePreset = match?.id || "";
   $("#app").innerHTML =
-    `<div id="storage-notice"></div><div class="lab-topline"><div class="preset-bar" role="group" aria-label="Illustrative scenarios">${presets[mode].map((p) => `<button type="button" data-preset="${p.id}" aria-pressed="${p.id === activePreset}">${p.label}</button>`).join("")}</div><span class="model-label">${icon("info")} Hypothetical inputs · annual USD</span></div><div class="lab-layout"><aside class="controls" aria-label="Scenario inputs"><div class="panel-heading"><h2>Your assumptions</h2><button class="reset" type="button" id="reset">Reset</button></div><form id="scenario-form" class="form-body" novalidate>${mode === "business" ? businessForm() : policyForm()}<p id="form-error" class="form-error" role="alert"></p></form><div class="control-footer">${mode === "business" ? "A transparent “what if,” using your inputs. All business presets are hypothetical." : "Five equally weighted, synthetic household groups. These are accounting examples, not country estimates."}</div></aside><section class="results" aria-label="Scenario results"><p id="result-status" class="result-status" hidden>Showing the last valid scenario. Fix the highlighted input to update these results.</p><div id="result-content"></div><div class="result-actions"><button class="btn btn-primary" id="save-scenario" type="button">${icon("save")}Save scenario</button><div class="action-group"><button class="btn" id="download" type="button">${icon("download")}Export CSV</button><button class="btn" id="share" type="button">${icon("link")}Copy scenario link</button></div></div></section></div><section class="saved-panel" aria-labelledby="saved-title"><div class="section-heading"><div><h2 id="saved-title" tabindex="-1">Compare your scenarios</h2><p>Save up to three ${mode === "business" ? "business" : "policy"} scenarios in this browser.</p></div><span class="tag" id="save-count">0 / 3 saved</span></div><div id="saved-content"></div></section><div class="below-lab"><div class="context-note"><h3>${mode === "business" ? "The economics behind the decision" : "A price signal. A distributional choice."}</h3><p>${mode === "business" ? "Carbon pricing changes the cost of emissions. A reduction can lower that charge alongside operating costs. Compare annual benefits with upfront investment to explore the trade-off." : "The carbon price sets the charge. The rebate share determines how much revenue goes back to households. In this model, emissions respond to the price, independently of how revenue is returned."}</p></div><div class="context-note"><h3>Keep the assumptions in view</h3><p>${mode === "business" ? "Simple payback assumes constant annual benefits. It excludes financing, depreciation, income taxes, discounting, and asset life. Operating cash surplus is not accounting net income." : "Direct charges and rebates omit wider effects on prices, employment, abatement costs, and welfare. Retained public funds are not assigned an extra emissions benefit."} <a href="${REPO}/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noreferrer">See every formula.</a></p></div></div>`;
+    `<div id="storage-notice"></div><div class="lab-topline"><div class="preset-bar" role="group" aria-label="Illustrative scenarios">${presets[mode].map((p) => `<button type="button" data-preset="${p.id}" aria-pressed="${p.id === activePreset}">${p.label}</button>`).join("")}</div><span class="model-label">${icon("info")} Hypothetical inputs · ${mode === "business" ? "constant USD" : "annual USD"}</span></div><div class="lab-layout"><aside class="controls" aria-label="Scenario inputs"><div class="panel-heading"><h2>Your assumptions</h2><button class="reset" type="button" id="reset">Reset</button></div><form id="scenario-form" class="form-body" novalidate>${mode === "business" ? businessForm() : policyForm()}<p id="form-error" class="form-error" role="alert"></p></form><div class="control-footer">${mode === "business" ? "A transparent “what if,” using your inputs. All business presets are hypothetical." : "Five equally weighted, synthetic household groups. These are accounting examples, not country estimates."}</div></aside><section class="results" aria-label="Scenario results"><p id="result-status" class="result-status" hidden>Showing the last valid scenario. Fix the highlighted input to update these results.</p><div id="result-content"></div><div class="result-actions"><button class="btn btn-primary" id="save-scenario" type="button">${icon("save")}Save scenario</button><div class="action-group"><button class="btn" id="download" type="button">${icon("download")}Export CSV</button><button class="btn" id="share" type="button">${icon("link")}Copy scenario link</button></div></div></section></div><section class="saved-panel" aria-labelledby="saved-title"><div class="section-heading"><div><h2 id="saved-title" tabindex="-1">Compare your scenarios</h2><p>Save up to three ${mode === "business" ? "business" : "policy"} scenarios in this browser.</p></div><span class="tag" id="save-count">0 / 3 saved</span></div><div id="saved-content"></div></section><div class="below-lab"><div class="context-note"><h3>${mode === "business" ? "The economics behind the decision" : "A price signal. A distributional choice."}</h3><p>${mode === "business" ? "Carbon pricing changes the cost of emissions. A reduction can lower that charge alongside operating costs. Compare annual benefits with upfront investment to explore the trade-off." : "The carbon price sets the charge. The rebate share determines how much revenue goes back to households. In this model, emissions respond to the price, independently of how revenue is returned."}</p></div><div class="context-note"><h3>Keep the assumptions in view</h3><p>${mode === "business" ? "Simple payback remains undiscounted. The separate present-value calculation uses your analysis period and real discount rate with year-end benefits. Both omit financing, depreciation, income taxes and unentered costs. Operating cash surplus is not accounting net income." : "Direct charges and rebates omit wider effects on prices, employment, abatement costs, and welfare. Retained public funds are not assigned an extra emissions benefit."} <a href="${REPO}/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noreferrer">See every formula.</a></p></div></div>`;
   $("#scenario-form").addEventListener("submit", (e) => e.preventDefault());
   $("#scenario-form").addEventListener("input", onInput);
   $("#scenario-form").addEventListener("keydown", (event) => {
@@ -247,7 +251,9 @@ function onInput(event) {
   if (invalid.length) {
     const control = invalid[0];
     $("#form-error").textContent =
-      `Enter a valid ${control.labels[0].textContent.toLowerCase()} between ${num(Number(control.min))} and ${num(Number(control.max))}. Results still show your last valid scenario.`;
+      control.name === "horizonYears"
+        ? "Enter a whole number of years from 1 to 30. Results still show your last valid scenario."
+        : `Enter a valid ${control.labels[0].textContent.toLowerCase()} between ${num(Number(control.min))} and ${num(Number(control.max))}. Results still show your last valid scenario.`;
     setActionsDisabled(true);
     return;
   }
@@ -282,43 +288,13 @@ function renderResults() {
     mode === "business" ? businessResults(current) : policyResults(current);
   const announcement =
     mode === "business"
-      ? `Annual cash benefit ${money(current.annualBenefit)}. ${current.avoidedTonnes > 0 && current.avoidedTonnes < 0.1 ? "less than 0.1" : num(current.avoidedTonnes, 1)} tonnes avoided. Simple payback ${current.paybackYears === null ? "not defined" : years(current.paybackYears) + " years"}.`
+      ? `Annual cash benefit ${money(current.annualBenefit)}. ${current.avoidedTonnes > 0 && current.avoidedTonnes < 0.1 ? "less than 0.1" : num(current.avoidedTonnes, 1)} tonnes avoided. Simple payback ${current.paybackYears === null ? "not defined" : years(current.paybackYears) + " years"}. Net present value over ${current.input.horizonYears} years at ${inputNumber(current.input.discountRate)} percent: ${current.netPresentValue === null ? "not defined" : money(current.netPresentValue)}.`
       : `Annual dividend ${money(current.dividend)}. ${spokenPercent(current.reductionRate * 100)} percent modeled reduction.`;
   clearTimeout(announcementTimer);
   const region = $("#result-announcement");
   announcementTimer = setTimeout(() => {
     region.textContent = announcement;
   }, 300);
-}
-function cashflowChart(s) {
-  const points = Array.from({ length: 6 }, (_, year) => ({
-    year,
-    value: year * s.annualBenefit - s.input.investment,
-  }));
-  const low = Math.min(0, ...points.map((p) => p.value));
-  const high = Math.max(0, ...points.map((p) => p.value));
-  const span = high - low || 1;
-  const min = low - span * 0.1;
-  const max = high + span * 0.12;
-  const x = (year) => 65 + year * 104;
-  const y = (value) => 190 - ((value - min) / (max - min)) * 165;
-  const d = points
-    .map((p, i) => `${i ? "L" : "M"} ${x(p.year)} ${y(p.value)}`)
-    .join(" ");
-  const z = y(0);
-  return `<svg class="cashflow" viewBox="0 0 620 230" role="img" aria-labelledby="cashflow-title cashflow-desc"><title id="cashflow-title">Five-year cumulative incremental cash flow</title><desc id="cashflow-desc">Starts at ${money(points[0].value === 0 ? 0 : points[0].value)} in year zero and reaches ${money(points[5].value)} in year five. Assumes constant annual benefits of ${money(s.annualBenefit)} and no discounting.</desc><defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#cee68f" stop-opacity=".5"/><stop offset="1" stop-color="#cee68f" stop-opacity=".03"/></linearGradient></defs>${[
-    low,
-    (low + high) / 2,
-    high,
-  ]
-    .filter((n, i, a) => a.indexOf(n) === i)
-    .map(
-      (v) =>
-        `<line class="chart-grid" x1="65" x2="585" y1="${y(v)}" y2="${y(v)}"/><text class="chart-axis" x="55" y="${y(v) + 4}" text-anchor="end">${cash(v)}</text>`,
-    )
-    .join(
-      "",
-    )}<line x1="65" x2="585" y1="${z}" y2="${z}" stroke="#a2b297" stroke-dasharray="4 4"/><path d="${d} L 585 190 L 65 190 Z" fill="url(#chart-fill)"/><path d="${d}" fill="none" stroke="#2b6147" stroke-width="2.5" stroke-linejoin="round"/>${points.map((p) => `<circle cx="${x(p.year)}" cy="${y(p.value)}" r="4" fill="#2b6147" stroke="white" stroke-width="2"/><text class="chart-axis" x="${x(p.year)}" y="216" text-anchor="middle">${p.year === 0 ? "Today" : "Year " + p.year}</text>`).join("")}</svg>`;
 }
 function businessResults(s) {
   const payback =
@@ -327,17 +303,7 @@ function businessResults(s) {
       : s.paybackYears > 0 && s.paybackYears < 0.1
         ? "&lt;0.1"
         : years(s.paybackYears);
-  const tag =
-    s.paybackYears === null
-      ? s.annualBenefit === 0
-        ? "No annual benefit"
-        : "Outside numeric range"
-      : s.paybackYears === 0
-        ? "No upfront cost"
-        : s.paybackYears <= 5
-          ? "Break-even within 5 years"
-          : "Beyond 5 years";
-  return `<div class="metrics">${metric("Annual cash benefit", cash(s.annualBenefit), "Savings + avoided carbon charge", "wallet", true)}${metric("Emissions avoided", `${esc(tonnes(s.avoidedTonnes))}<span class="metric-unit">t</span>`, `${formats.reductionPercent(s.input.reductionPercent)} of baseline CO₂e / year`, "leaf")}${metric("Simple payback", `${payback}${s.paybackYears !== null ? '<span class="metric-unit">yrs</span>' : ""}`, s.paybackYears === null ? "No finite payback at these inputs" : "Upfront cost ÷ annual benefit", "clock")}</div><section class="chart-panel"><div class="section-heading"><div><h2>When does the investment pay off?</h2><p>Cumulative incremental cash flow · illustrative USD</p></div><span class="tag ${s.paybackYears === null || s.paybackYears > 5 ? "warn" : ""}">${tag}</span></div>${cashflowChart(s)}<p class="chart-note"><span class="legend-line"></span>Investment + recurring benefits · undiscounted</p><p class="chart-interpretation">${s.annualBenefit === 0 ? "With no operating savings or avoided carbon charge, this scenario has no finite payback." : `By year five, modeled cumulative cash flow is <strong>${signed(s.annualBenefit * 5 - s.input.investment)}</strong>. Cumulative figures include the ${money(s.input.investment)} investment made today.`}</p></section><section class="table-panel"><h2>The annual business picture</h2><div class="table-scroll" tabindex="0" role="region" aria-label="Annual business comparison, horizontally scrollable"><table><thead><tr><th scope="col">Measure</th><th scope="col">Current operations</th><th scope="col">With investment</th></tr></thead><tbody><tr><td>Emissions · t CO₂e</td><td>${esc(tonnes(s.input.annualTonnes))}</td><td>${esc(tonnes(s.remainingTonnes))}</td></tr><tr><td>Carbon charge</td><td>${money(s.baselineCarbonCost)}</td><td>${money(s.futureCarbonCost)}</td></tr><tr><td>Operating cash surplus</td><td>${money(s.baselineProfit)}</td><td>${money(s.futureProfit)}</td></tr><tr><td>Operating cash margin</td><td>${pct(s.baselineMargin)}</td><td>${pct(s.futureMargin)}</td></tr><tr><td>Cumulative through year one</td><td>—</td><td class="${s.yearOneNetBenefit >= 0 ? "positive" : "negative"}">${signed(s.yearOneNetBenefit)}</td></tr></tbody></table></div></section>`;
+  return `<div class="metrics">${metric("Annual cash benefit", cash(s.annualBenefit), "Savings + avoided carbon charge", "wallet", true)}${metric("Emissions avoided", `${esc(tonnes(s.avoidedTonnes))}<span class="metric-unit">t</span>`, `${formats.reductionPercent(s.input.reductionPercent)} of baseline CO₂e / year`, "leaf")}${metric("Simple payback", `${payback}${s.paybackYears !== null ? '<span class="metric-unit">yrs</span>' : ""}`, s.paybackYears === null ? "No finite payback at these inputs" : "Upfront cost ÷ annual benefit", "clock")}</div>${investmentMarkup(s)}<section class="table-panel"><h2>The annual business picture</h2><div class="table-scroll" tabindex="0" role="region" aria-label="Annual business comparison, horizontally scrollable"><table><thead><tr><th scope="col">Measure</th><th scope="col">Current operations</th><th scope="col">With investment</th></tr></thead><tbody><tr><td>Emissions · t CO₂e</td><td>${esc(tonnes(s.input.annualTonnes))}</td><td>${esc(tonnes(s.remainingTonnes))}</td></tr><tr><td>Carbon charge</td><td>${money(s.baselineCarbonCost)}</td><td>${money(s.futureCarbonCost)}</td></tr><tr><td>Operating cash surplus</td><td>${money(s.baselineProfit)}</td><td>${money(s.futureProfit)}</td></tr><tr><td>Operating cash margin</td><td>${pct(s.baselineMargin)}</td><td>${pct(s.futureMargin)}</td></tr><tr><td>Cumulative through year one</td><td>—</td><td class="${s.yearOneNetBenefit >= 0 ? "positive" : "negative"}">${signed(s.yearOneNetBenefit)}</td></tr></tbody></table></div></section>`;
 }
 function policyResults(s) {
   const max = Math.max(...s.households.map((h) => Math.abs(h.net))) || 1;

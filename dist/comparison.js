@@ -22,6 +22,8 @@ const BUSINESS_INPUTS = [
     "USD/year",
     "money",
   ],
+  ["horizonYears", "Analysis period", "years", "number"],
+  ["discountRate", "Annual real discount rate", "percent", "percent"],
 ];
 
 const BUSINESS_OUTPUTS = [
@@ -52,6 +54,9 @@ const BUSINESS_OUTPUTS = [
   ],
   ["baselineMargin", "Baseline operating cash margin", "percent", "percent"],
   ["futureMargin", "Scenario operating cash margin", "percent", "percent"],
+  ["presentValueBenefits", "Present value of year-end benefits", "USD at year zero", "money"],
+  ["netPresentValue", "Net present value over selected period", "USD at year zero", "money"],
+  ["undiscountedNetBenefit", "Undiscounted net cash flow over selected period", "USD", "money"],
 ];
 
 const POLICY_INPUTS = [
@@ -263,15 +268,18 @@ export function comparisonToCSV(mode, records, referenceId) {
         ? "Operating cash flow before income tax at constant user-entered assumptions"
         : "Five equally weighted synthetic household groups; not observed data",
     ],
-    ["Period", "One year; no calendar-year calibration"],
-    ["Currency", "Illustrative USD; no inflation or exchange-rate adjustment"],
+    ["Period", mode === "business"
+      ? "Annual operating metrics plus each case's selected investment horizon; year-end benefits and investment at year zero"
+      : "One year; no calendar-year calibration"],
+    ["Currency", mode === "business" ? "Illustrative constant USD; no calendar-year calibration or exchange-rate adjustment" : "Illustrative USD; no inflation or exchange-rate adjustment"],
+    ...(mode === "business" ? [["Investment assumptions", "User-chosen real rates; constant year-end benefits; no inflation; salvage value; replacement costs; financing or income taxes; no recommendation"]] : []),
     [
       "Difference",
       "Case value minus reference value; percent differences are percentage points",
     ],
     [
       "Not defined",
-      "A source ratio or difference has no finite representable value",
+      "A source ratio, discounted amount or difference has no finite representable value",
     ],
     [
       "Saved text encoding",

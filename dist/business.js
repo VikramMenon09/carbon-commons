@@ -1,5 +1,6 @@
 /** Illustrative operating cash-flow comparison before income tax; see docs/METHODOLOGY.md. */
 import { APP_VERSION } from "./version.js";
+import { investmentResults } from "./investment.js";
 export const BUSINESS_DEFAULTS = Object.freeze({
   revenue: 1000000,
   operatingCost: 800000,
@@ -8,6 +9,8 @@ export const BUSINESS_DEFAULTS = Object.freeze({
   reductionPercent: 30,
   investment: 50000,
   annualSavings: 12000,
+  horizonYears: 5,
+  discountRate: 0,
 });
 
 const BUSINESS_LIMITS = Object.freeze({
@@ -18,6 +21,8 @@ const BUSINESS_LIMITS = Object.freeze({
   reductionPercent: [0, 100],
   investment: [0, 1e12],
   annualSavings: [0, 1e12],
+  horizonYears: [1, 30],
+  discountRate: [0, 100],
 });
 
 function normalizeInput(input) {
@@ -34,6 +39,9 @@ function normalizeInput(input) {
       }
       if (value < min || value > max) {
         throw new RangeError(`${key} must be between ${min} and ${max}.`);
+      }
+      if (key === "horizonYears" && !Number.isInteger(value)) {
+        throw new RangeError("horizonYears must be a whole number of years.");
       }
       return [key, value];
     }),
@@ -88,6 +96,7 @@ export function calculateBusiness(input = {}) {
     yearOneNetBenefit: annualBenefit - investment,
     baselineMargin: finiteRatio(baselineProfit, revenue, 100),
     futureMargin: finiteRatio(futureProfit, revenue, 100),
+    ...investmentResults(normalized, annualBenefit),
   };
 }
 
@@ -105,10 +114,14 @@ export function businessToCSV(result) {
     ["App version", APP_VERSION],
     [
       "Scope",
-      "Operating cash flow before income tax; not a forecast or investment appraisal",
+      "Hypothetical operating cash flow before income tax; not a forecast or complete investment appraisal",
     ],
-    ["Period", "One year at constant user-entered assumptions"],
-    ["Currency", "Illustrative USD; no calendar-year calibration"],
+    ["Period", "Annual operating metrics plus the selected investment horizon"],
+    ["Timing", "Investment at year zero; constant annual benefits at each year end"],
+    ["Currency", "Illustrative constant USD; no calendar-year calibration"],
+    ["Discounting", "User-chosen annual real rate; no recommended rate or verified asset life"],
+    ["Exclusions", "No inflation; salvage value; replacement costs; financing or income taxes"],
+    ["Not defined", "A ratio or positive discounted amount has no finite representable value; dependent present-value totals are also undefined"],
     ["Annual revenue (USD/year)", s.input.revenue],
     [
       "Annual operating cost before carbon charge (USD/year)",
@@ -122,6 +135,8 @@ export function businessToCSV(result) {
       "Annual operating savings excluding carbon charge (USD/year)",
       s.input.annualSavings,
     ],
+    ["Analysis period (years)", s.input.horizonYears],
+    ["Annual real discount rate (percent)", s.input.discountRate],
     [],
     ["Metric", "Value"],
     ["Baseline carbon charge (USD/year)", s.baselineCarbonCost],
@@ -139,6 +154,13 @@ export function businessToCSV(result) {
     ],
     ["Baseline operating cash margin (percent)", s.baselineMargin],
     ["Scenario operating cash margin (percent)", s.futureMargin],
+    ["Present value of year-end benefits (USD at year zero)", s.presentValueBenefits],
+    ["Net present value over selected period (USD at year zero)", s.netPresentValue],
+    ["Undiscounted net cash flow over selected period (USD)", s.undiscountedNetBenefit],
+    [],
+    ["Year", "Cash flow (USD)", "Discount factor", "Present value (USD at year zero)", "Cumulative cash flow (USD)", "Cumulative present value (USD at year zero)"],
+    ...s.cashFlows.map((row) => [row.year, row.cashFlow, row.discountFactor,
+      row.presentValue, row.cumulativeCashFlow, row.cumulativePresentValue]),
   ];
   return `${rows.map((row) => row.map((value) => (typeof value === "number" || value === null ? number(value) : value)).join(",")).join("\r\n")}\r\n`;
 }

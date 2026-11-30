@@ -1,5 +1,15 @@
 # Verification record
 
+## 1.3.0 investment timing — 30 November 2026
+
+Two implementation workers handled the numerical model and legacy state compatibility separately. The lead integrated their changes, the timeline presentation, comparison/export extensions and documentation.
+
+Actual Claude Opus 5.5 reviewed 26 supplied implementation, test and documentation files statically with tools disabled. It identified a stale comparison API count, rounded discount-rate labels and unclear fractional-year validation guidance. Those were corrected; the two code fixes have new regressions and the documentation count matches the existing 24-row tests. The lead also made large summary totals compact on phones and suppressed overlapping zero-axis labels. These final edits are included in a bounded follow-up review. Claude did not execute tests or inspect a browser.
+
+Executed locally: all 131 tests and syntax checks pass. An independent Python Decimal calculation at 400-digit precision checked 336 scenarios against the JavaScript cash-flow model, including tiny rates and near-neutral signs. Actual Chrome checks covered the two-year worked example, whole-year keyboard stepping, fractional-rate labels/announcements, invalid drafts, all annual CSV rows, saved comparisons, reload, sharing and legacy storage/link compatibility. At 320px, 375px and 1280px the page has no horizontal overflow; the ledger scrolls by keyboard on phones and its disclosure responds to Enter. Tiny negative NPV, null discounted underflow and maximum 30-year values were exercised. Screenshots were inspected; large summary totals remain readable, while the ledger shows non-compact amounts and the CSV retains calculation precision.
+
+This is a Chrome pass, not certification across screen readers, Safari or Firefox. Native reference-menu choices were exercised with browser automation; focus and keyboard navigation were checked separately. Exact-head CI and the public deployment are checked at publication and recorded in the release verification receipt outside the source tree.
+
 ## Saved comparisons, version 1.2.0
 
 Checked on 28 November 2026. This release adds saved-case comparison tables, reference differences and comparison CSVs. The numerical business and policy models and version-1 storage schema are unchanged. A worker implemented and verified the pure comparison module and its fourteen focused tests; the lead integrated the interface and exercised the running application.

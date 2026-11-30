@@ -34,6 +34,33 @@ export function freshState() {
 function hasUnknownKeys(value, expectedKeys) {
   return Object.keys(value).some((key) => !expectedKeys.includes(key));
 }
+const LEGACY_BUSINESS_KEYS = Object.freeze([
+  "revenue",
+  "operatingCost",
+  "annualTonnes",
+  "carbonPrice",
+  "reductionPercent",
+  "investment",
+  "annualSavings",
+]);
+const DISCOUNTING_KEYS = Object.freeze(["horizonYears", "discountRate"]);
+
+// Compatibility is limited to reading the complete, original seven inputs.
+// New actions still use validateInput directly and require all current fields.
+function restoreInput(mode, input) {
+  if (
+    mode === "business" &&
+    input &&
+    typeof input === "object" &&
+    !Array.isArray(input) &&
+    DISCOUNTING_KEYS.every((key) => !Object.hasOwn(input, key)) &&
+    LEGACY_BUSINESS_KEYS.every((key) => Object.hasOwn(input, key))
+  ) {
+    return validateInput(mode, { ...input, horizonYears: 5, discountRate: 0 });
+  }
+  return validateInput(mode, input);
+}
+
 export function loadState(storage) {
   const state = freshState();
   let requiresRecovery = false;
@@ -53,7 +80,7 @@ export function loadState(storage) {
     if (hasUnknownKeys(data, Object.keys(state))) requiresRecovery = true;
     for (const mode of ["business", "policy"]) {
       try {
-        state[mode] = validateInput(mode, data[mode]);
+        state[mode] = restoreInput(mode, data[mode]);
         if (hasUnknownKeys(data[mode], Object.keys(defaults[mode])))
           requiresRecovery = true;
       } catch {
@@ -78,7 +105,7 @@ export function loadState(storage) {
             requiresRecovery = true;
             return [];
           }
-          const input = validateInput(s.mode, s.input);
+          const input = restoreInput(s.mode, s.input);
           if (
             hasUnknownKeys(s, ["id", "mode", "input", "name"]) ||
             hasUnknownKeys(s.input, Object.keys(defaults[s.mode]))
@@ -136,13 +163,17 @@ export function parseHash(hash) {
   try {
     const params = new URLSearchParams(query);
     const candidate = {};
-    for (const key of Object.keys(defaults[mode])) {
+    const keys =
+      mode === "business" && DISCOUNTING_KEYS.every((key) => !params.has(key))
+        ? LEGACY_BUSINESS_KEYS
+        : Object.keys(defaults[mode]);
+    for (const key of keys) {
       const raw = params.get(key);
       if (raw === null || raw.trim() === "" || params.getAll(key).length !== 1)
         throw new Error("Incomplete scenario");
       candidate[key] = Number(raw);
     }
-    return { mode, input: validateInput(mode, candidate), error: "" };
+    return { mode, input: restoreInput(mode, candidate), error: "" };
   } catch {
     return {
       mode,
