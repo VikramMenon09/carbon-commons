@@ -10,7 +10,7 @@ Carbon Commons is a browser-local educational calculator. It has no account syst
 4. A valid draft is checked by `business.js` or `model.js`, then committed through `workspace.js`. The app rerenders results from that valid input, not from partially edited text.
 5. `format.js` controls display rounding, signs, units and the distinction between genuine zero and small nonzero values. It does not change model inputs or CSV precision.
 6. CSV exporters recompute from validated inputs rather than trusting editable result objects or labels. Both exporters include the release identifier from `version.js`; it must match `package.json`.
-7. `comparison.js` validates and recomputes one lab's saved records independently of the working form. `comparison-view.js` escapes saved metadata and renders captioned, keyboard-scrollable tables. The controller holds the chosen reference per lab in memory; changing it does not write browser storage. Comparison CSVs also include `version.js` and recompute from inputs.
+7. `comparison.js` validates and recomputes one lab's saved records independently of the working form. `comparison-view.js` escapes saved metadata and renders captioned, keyboard-scrollable tables. The controller holds the chosen reference and disclosure preferences per lab in memory; changing either does not write browser storage. Comparison CSVs also include `version.js` and recompute from inputs.
 8. `business.js` passes its annual benefit and timing assumptions to the pure `investment.js` module. `investment-view.js` presents that ledger without recalculating it: three totals, discounted/undiscounted chart paths, and every annual row. An unrepresentable discounted value remains `null` through summaries, display and exports.
 
 ```mermaid
@@ -37,6 +37,8 @@ Unreadable data and failed writes stop automatic persistence. Further edits and 
 This is browser storage, not a transactional collaboration system. Very close simultaneous writes can still use last-writer-wins behavior, especially for the same field. There is no cross-device sync. The app does not discard an active form in response to another tab's storage event.
 
 ## Presentation and navigation
+
+The [interface guide](INTERFACE.md) describes the primary journey and progressively disclosed detail. `app.js` keeps disclosure choices in tab memory, separate from scenario storage. It captures those choices before replacing results or saved comparisons and restores them in the new markup. Invalid controls reveal every containing disclosure without moving typing focus. The results/assumptions shortcuts focus a named heading and scroll without changing the route.
 
 - HTML interpolation of stored names and IDs is escaped. Numerical inputs are validated before rendering.
 - All data tables expose named, focusable scroll regions. Mobile metric cards stack instead of shrinking critical result text; paired monetary inputs stack on narrow phones so their amounts remain readable.

@@ -12,6 +12,7 @@ async function appHarness(
   hash = "#business",
 ) {
   const nodes = new Map();
+  const disclosures = new Map();
   const events = new Map();
   const timers = new Map();
   const writes = [];
@@ -27,6 +28,26 @@ async function appHarness(
         },
         set innerHTML(value) {
           html = value;
+          // Model replacement of native disclosure nodes, without simulating layout.
+          if (["#app", "#result-content", "#saved-content", "#comparison-content"].includes(selector)) {
+            for (const [key, detail] of disclosures) {
+              if (selector === "#app" || detail.owner === selector ||
+                  (selector === "#saved-content" && detail.owner === "#comparison-content")) {
+                disclosures.delete(key);
+                nodes.delete(`disclosure:${key}`);
+              }
+            }
+            for (const match of value.matchAll(/<details\b([^>]*)>/g)) {
+              const key = match[1].match(/data-disclosure="([^"]+)"/)?.[1];
+              if (!key) continue;
+              const detail = node(`disclosure:${key}`);
+              detail.dataset.disclosure = key;
+              detail.open = /(?:^|\s)open(?:\s|$)/.test(match[1]);
+              detail.owner = selector;
+              detail.parentElement = null;
+              disclosures.set(key, detail);
+            }
+          }
           // Replacing this notice destroys its old button in a real DOM.
           if (selector === "#storage-notice") {
             const oldButton = nodes.get("#recover-storage");
@@ -104,6 +125,10 @@ async function appHarness(
               : "1000000000000",
       labels: [{ textContent: labels[name] }],
     });
+    control.closest = (selector) => selector === "details"
+      ? disclosures.get(["revenue", "operatingCost"].includes(name)
+        ? "business-context" : ["horizonYears", "discountRate"].includes(name) ? "business-timing" : "")
+      : null;
     control.dataset.step = name === "carbonPrice" ? "5" : "1";
     control.dataset.previousValue = String(value);
     Object.defineProperty(control, "valueAsNumber", {
@@ -161,7 +186,7 @@ async function appHarness(
   const downloads = [];
   globalThis.document = {
     querySelector: query,
-    querySelectorAll: () => [],
+    querySelectorAll: (selector) => selector === "details[data-disclosure]" ? [...disclosures.values()] : [],
     title: "",
     activeElement: null,
     body: {
@@ -209,6 +234,13 @@ async function appHarness(
   }
   return {
     node,
+    disclosure: (key) => disclosures.get(key),
+    toggle(key, open) {
+      const detail = disclosures.get(key);
+      assert.ok(detail, `Disclosure ${key} exists`);
+      detail.open = open;
+      detail.listeners.get("toggle")();
+    },
     storage,
     writes,
     appended,
@@ -575,5 +607,104 @@ test("a name blank after truncation is repaired without breaking comparison or r
     assert.match(app.node("#storage-notice").innerHTML, /Automatic saving is paused/);
     assert.equal(app.raw, raw);
     assert.equal(app.writes.length, 0);
+  } finally { app.restore(); }
+});
+
+
+test("hidden invalid assumptions are revealed and result shortcuts preserve the draft", async () => {
+  const app = await appHarness();
+  try {
+    assert.equal(app.disclosure("business-context").open, false);
+    assert.equal(app.disclosure("business-timing").open, false);
+    const before = app.raw;
+    const revenue = app.node("#revenue");
+    revenue.focus();
+    app.input("revenue", "");
+    assert.equal(app.disclosure("business-context").open, true);
+    assert.equal(document.activeElement, revenue, "Validation must not move typing focus");
+    assert.equal(app.raw, before);
+    assert.equal(app.node("#download").disabled, true);
+    assert.equal(app.node("#result-status").hidden, false);
+    app.click("#view-results");
+    assert.equal(document.activeElement, app.node("#results-heading"));
+    assert.equal(app.node("#revenue").value, "");
+    assert.equal(app.raw, before);
+    app.click("#edit-assumptions");
+    assert.equal(document.activeElement, app.node("#assumptions-heading"));
+    app.input("revenue", 1000000);
+    const outer = { open: false, dataset: { disclosure: "outer-test" }, parentElement: null };
+    app.disclosure("business-timing").parentElement = { closest: () => outer };
+    app.input("horizonYears", 2.5);
+    assert.equal(app.disclosure("business-timing").open, true);
+    assert.equal(outer.open, true, "Every ancestor disclosure must be revealed");
+    assert.equal(app.node("#download").disabled, true);
+  } finally { app.restore(); }
+});
+
+test("disclosure preferences survive valid edits, reset and lab navigation without saving assumptions", async () => {
+  const app = await appHarness();
+  try {
+    const original = app.raw;
+    app.toggle("business-cashflow", true);
+    app.toggle("business-context", true);
+    assert.equal(app.raw, original);
+    assert.equal(app.writes.length, 0);
+    app.input("annualSavings", 18000);
+    assert.equal(app.disclosure("business-cashflow").open, true);
+    app.toggle("business-cashflow", false);
+    app.input("annualSavings", 19000);
+    assert.equal(app.disclosure("business-cashflow").open, false);
+    app.toggle("business-cashflow", true);
+    app.click("#reset");
+    assert.equal(app.disclosure("business-cashflow").open, true);
+    assert.equal(app.disclosure("business-context").open, true);
+    app.navigate("#policy");
+    assert.equal(app.disclosure("policy-assumptions").open, false);
+    app.toggle("policy-assumptions", true);
+    const written = app.writes.length;
+    app.navigate("#business");
+    assert.equal(app.disclosure("business-cashflow").open, true);
+    assert.equal(app.disclosure("business-context").open, true);
+    app.navigate("#policy");
+    assert.equal(app.disclosure("policy-assumptions").open, true);
+    assert.equal(app.writes.length, written, "Navigation and disclosure choices do not persist");
+  } finally { app.restore(); }
+});
+
+test("comparison assumption disclosure survives reference changes and new saved cases", async () => {
+  const state = freshState();
+  state.saved = [
+    { id: "base", name: "Base", mode: "business", input: { ...state.business } },
+    { id: "longer", name: "Longer", mode: "business", input: { ...state.business, horizonYears: 10, discountRate: 5 } },
+  ];
+  const original = JSON.stringify(state);
+  const app = await appHarness(original);
+  try {
+    const cards = app.node("#saved-content").innerHTML;
+    assert.match(cards, /5 years · 0% real rate/);
+    assert.match(cards, /10 years · 5% real rate/);
+    assert.equal((cards.match(/net present value/g) || []).length, 2);
+    assert.equal(app.disclosure("business-comparison-assumptions").open, false);
+    app.toggle("business-comparison-assumptions", true);
+    app.node("#comparison-reference").listeners.get("change")({ target: { value: "1" } });
+    assert.equal(app.disclosure("business-comparison-assumptions").open, true);
+    assert.equal(document.activeElement, app.node("#comparison-reference"));
+    assert.equal(app.raw, original);
+    app.input("annualSavings", 18000);
+    app.click("#save-scenario");
+    assert.equal(app.disclosure("business-comparison-assumptions").open, true);
+    assert.equal(JSON.parse(app.raw).saved.length, 3);
+  } finally { app.restore(); }
+});
+
+
+test("policy scope remains visible before every optional result disclosure", async () => {
+  const app = await appHarness(JSON.stringify(freshState()), undefined, "#policy");
+  try {
+    const html = app.node("#result-content").innerHTML;
+    assert.match(html, /class="policy-scope">Direct transfers only/);
+    assert.match(html, /prices, employment, abatement costs and welfare are excluded/);
+    assert.match(html, /retained funds have no modeled emissions benefit/);
+    assert.ok(html.indexOf('class="policy-scope"') < html.indexOf("<details"));
   } finally { app.restore(); }
 });

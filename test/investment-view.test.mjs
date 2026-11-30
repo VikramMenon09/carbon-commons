@@ -74,3 +74,16 @@ test("fractional rate labels and chart descriptions retain entered precision", (
     assert.ok(html.includes(`applies a ${discountRate}% annual real discount rate`));
   }
 });
+
+
+test("investment detail starts collapsed without hiding the chosen assumptions or undefined explanation", () => {
+  const result = calculateBusiness({ horizonYears: 30, discountRate: 5 });
+  const closed = investmentMarkup(result);
+  assert.match(closed, /data-disclosure="business-cashflow"><summary>/);
+  assert.ok(closed.indexOf('data-investment-result="npv"') < closed.indexOf('<details'));
+  assert.ok(closed.indexOf('30-year analysis · 5% annual real discount rate') < closed.indexOf('<details'));
+  assert.equal((closed.match(/scope="row"/g) || []).length, 31);
+  assert.match(investmentMarkup(result, true), /data-disclosure="business-cashflow" open>/);
+  const missing = investmentMarkup(calculateBusiness({ carbonPrice: 0, annualSavings: Number.MIN_VALUE, discountRate: 100 }));
+  assert.ok(missing.indexOf('too small for this calculation to represent') < missing.indexOf('<details'));
+});

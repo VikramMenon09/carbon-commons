@@ -50,7 +50,7 @@ Tests exercise independently calculated examples, conservation of policy revenue
 | `docs/METHODOLOGY.md`                               | Formulas, units, examples, and limits                         |
 | `scripts/serve.mjs`                                 | Local static preview                                          |
 
-Read [the architecture and maintenance guide](docs/ARCHITECTURE.md) for the input, model, rendering and persistence boundaries.
+Read the [interface guide](docs/INTERFACE.md) for the simplified assumptions-to-results journey, and [the architecture and maintenance guide](docs/ARCHITECTURE.md) for the input, model, rendering and persistence boundaries.
 
 Static hosting serves the `dist/` directory. All asset paths are relative, so the app also works beneath a repository path. The optional `.openai/hosting.json` binds the private Sites preview; forks should remove that file before creating their own Site.
 
