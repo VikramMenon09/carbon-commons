@@ -1,5 +1,13 @@
 # Verification record
 
+## 1.4.0 simpler interface — 30 November 2026
+
+This presentation and interaction release keeps the eight numerical, input, state and export modules byte-identical to verified 1.3.0. A design manager and a separate interface worker researched the current Anthropic homepage/research layout, implemented a warmer editorial presentation, and shortened the path from assumptions to results. Carbon Commons retains its own assets, local licensed fonts and identity.
+
+Executed checks: all 137 tests and syntax checks pass. The lead independently exercised Chrome at 320px, 375px and 1280px, including the focus shortcuts, native disclosures, invalid hidden controls, view-state retention, timing-specific saved cards, comparison references, both CSVs, copied links, separate policy inputs, legacy links, 30-year and unrepresentable results, and damaged browser storage. No page-wide overflow or browser errors occurred. The first action at 375px moved from about 4,200px down the page to 1,800px; the View results shortcut provides direct access. Screenshots were inspected separately from numerical tests.
+
+Actual Claude reviewed the initial changes and four screenshots, finding hidden policy scope and undersized explanatory notes. The scope note is now always visible and explanatory prose is 16px. Phone action widths and tiny-number wrapping were also refined. The final changes and screenshots are supplied for follow-up review; its returned scope, findings and verdict are retained in the release receipt. Static and screenshot review do not execute tests or establish native screen-reader behavior. This pass covers Chrome, with keyboard checks, rather than a complete assistive-technology or Safari/Firefox matrix. Exact-head CI and deployed assets are verified separately at publication.
+
 ## 1.3.0 investment timing — 30 November 2026
 
 Two implementation workers handled the numerical model and legacy state compatibility separately. The lead integrated their changes, the timeline presentation, comparison/export extensions and documentation.

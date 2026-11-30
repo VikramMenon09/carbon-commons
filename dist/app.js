@@ -78,6 +78,37 @@ let announcementTimer;
 let shareRequest = 0;
 let shareFallback = null;
 const comparisonReferences = { business: null, policy: null };
+// View preferences stay in this tab; changing a disclosure never saves assumptions.
+const disclosureState = new Map();
+const disclosureOpen = (key) => disclosureState.get(key) ? " open" : "";
+function rememberDisclosures() {
+  document.querySelectorAll("details[data-disclosure]").forEach((detail) => {
+    disclosureState.set(detail.dataset.disclosure, detail.open);
+  });
+}
+function bindDisclosures() {
+  document.querySelectorAll("details[data-disclosure]").forEach((detail) => {
+    if (detail.dataset.disclosureBound) return;
+    detail.dataset.disclosureBound = "true";
+    detail.addEventListener("toggle", () => {
+      disclosureState.set(detail.dataset.disclosure, detail.open);
+    });
+  });
+}
+function revealInvalidControl(control) {
+  let detail = control.closest?.("details");
+  while (detail) {
+    detail.open = true;
+    if (detail.dataset.disclosure) disclosureState.set(detail.dataset.disclosure, true);
+    detail = detail.parentElement?.closest?.("details");
+  }
+}
+function timingSummary() {
+  return `${state.business.horizonYears} years · ${inputNumber(state.business.discountRate)}% real rate`;
+}
+function policyAssumptionSummary() {
+  return `${inputNumber(state.policy.response)}% response · ${inputNumber(state.policy.householdSize)} people`;
+}
 const presets = {
   business: [
     {
@@ -195,18 +226,61 @@ function range(key, label, min, max, step, format, help = "") {
   return `<div class="field"><div class="range-heading"><label for="${key}">${label}</label><output id="${key}-value" for="${key}">${format(value)}</output></div><input type="range" id="${key}" name="${key}" min="${min}" max="${max}" step="${onStep ? step : "any"}" data-step="${step}" data-previous-value="${value}" value="${value}" aria-valuetext="${esc(format(value))}" ${help ? `aria-describedby="${key}-help"` : ""}><div class="range-endpoints"><span>${format(min)}</span><span>${format(max)}</span></div>${help ? `<small id="${key}-help">${help}</small>` : ""}</div>`;
 }
 function businessForm() {
-  return `<p class="form-section-label">Your business · annual figures</p><div class="field-row">${field("revenue", "Revenue", { prefix: "$" })}${field("operatingCost", "Operating costs", { prefix: "$" })}</div>${field("annualTonnes", "Baseline emissions", { suffix: "t CO₂e", max: 1e9, help: "Total annual emissions assumed subject to the charge." })}${range("carbonPrice", "Carbon price", 0, 200, 5, formats.carbonPrice)}<div class="form-divider"></div><p class="form-section-label">Your lower-carbon investment</p>${range("reductionPercent", "Emissions reduction", 0, 100, 1, formats.reductionPercent)}<div class="field-row">${field("investment", "Upfront cost", { prefix: "$" })}${field("annualSavings", "Yearly savings", { prefix: "$" })}</div><p class="form-help">Operating costs and savings exclude carbon charges. Enter savings net of extra maintenance costs.</p><div class="form-divider"></div><p class="form-section-label">Timing of the investment</p><div class="field-row">${field("horizonYears", "Analysis period", { suffix: "years", min: 1, max: 30, step: 1, help: "Whole years of constant benefits, from 1 to 30." })}${field("discountRate", "Annual real discount rate", { suffix: "%", max: 100, help: "Your assumption for constant-dollar cash flows; 0% applies no discounting." })}</div><p class="form-help">Choose a period and rate for your scenario. The 5-year and 0% defaults are illustrative.</p>`;
+  return `<p class="form-section-label">Your investment</p>
+    <div class="field-row">${field("investment", "Upfront cost", { prefix: "$" })}${field("annualSavings", "Yearly savings", { prefix: "$" })}</div>
+    <p class="form-help">Savings exclude carbon charges. Subtract any extra maintenance costs.</p>
+    <p class="form-section-label">Your emissions</p>
+    ${field("annualTonnes", "Baseline emissions", { suffix: "t CO₂e", max: 1e9, help: "Annual emissions assumed subject to the charge." })}
+    ${range("reductionPercent", "Emissions reduction", 0, 100, 1, formats.reductionPercent)}
+    ${range("carbonPrice", "Carbon price", 0, 200, 5, formats.carbonPrice)}
+    <details class="assumption-details" data-disclosure="business-timing"${disclosureOpen("business-timing")}><summary>Period and discount rate<span class="timing-summary" id="timing-summary">${timingSummary()}</span></summary><div class="disclosure-body">
+      ${field("horizonYears", "Analysis period", { suffix: "years", min: 1, max: 30, step: 1, help: "Whole years of constant benefits, from 1 to 30." })}
+      ${field("discountRate", "Annual real discount rate", { suffix: "%", max: 100, help: "Your assumption for constant-dollar cash flows; 0% applies no discounting." })}
+      <p class="form-help">The 5-year and 0% defaults are illustrative. Choose assumptions for your scenario.</p>
+    </div></details>
+    <details class="assumption-details" data-disclosure="business-context"${disclosureOpen("business-context")}><summary>Business context<span class="timing-summary">Revenue and operating costs</span></summary><div class="disclosure-body">
+      ${field("revenue", "Revenue", { prefix: "$" })}${field("operatingCost", "Operating costs", { prefix: "$" })}
+      <p class="form-help">Annual figures before the carbon charge. These affect operating cash surplus and margins, not the investment's incremental benefit.</p>
+    </div></details>`;
 }
 function policyForm() {
-  return `<p class="form-section-label">Design a carbon price</p>${range("carbonPrice", "Carbon price", 0, 200, 5, formats.carbonPrice)}${range("rebateShare", "Revenue returned", 0, 100, 5, formats.rebateShare, "An equal annual dividend for every household.")}<div class="form-divider"></div><p class="form-section-label">Explore the assumptions</p>${range("response", "Reduction at $100/t", 0, 40, 1, formats.response, "An assumed response, not a measured forecast. It scales with the carbon price.")} ${range("householdSize", "Average household size", 1, 6, 0.1, formats.householdSize, "Scales each group’s emissions. Incomes stay fixed.")}`;
+  return `<p class="form-section-label">Price and household rebate</p>
+    ${range("carbonPrice", "Carbon price", 0, 200, 5, formats.carbonPrice)}
+    ${range("rebateShare", "Revenue returned", 0, 100, 5, formats.rebateShare, "An equal annual dividend for every household.")}
+    <details class="assumption-details" data-disclosure="policy-assumptions"${disclosureOpen("policy-assumptions")}><summary>Response and household size<span class="timing-summary" id="policy-assumption-summary">${policyAssumptionSummary()}</span></summary><div class="disclosure-body">
+      ${range("response", "Reduction at $100/t", 0, 40, 1, formats.response, "An assumed response, not a measured forecast. It scales with the carbon price.")}
+      ${range("householdSize", "Average household size", 1, 6, 0.1, formats.householdSize, "Scales each group’s emissions. Incomes stay fixed.")}
+    </div></details>`;
 }
 function renderLab() {
+  rememberDisclosures();
   const match = presets[mode].find((p) =>
     Object.keys(defaults[mode]).every((k) => p.input[k] === state[mode][k]),
   );
   activePreset = match?.id || "";
   $("#app").innerHTML =
-    `<div id="storage-notice"></div><div class="lab-topline"><div class="preset-bar" role="group" aria-label="Illustrative scenarios">${presets[mode].map((p) => `<button type="button" data-preset="${p.id}" aria-pressed="${p.id === activePreset}">${p.label}</button>`).join("")}</div><span class="model-label">${icon("info")} Hypothetical inputs · ${mode === "business" ? "constant USD" : "annual USD"}</span></div><div class="lab-layout"><aside class="controls" aria-label="Scenario inputs"><div class="panel-heading"><h2>Your assumptions</h2><button class="reset" type="button" id="reset">Reset</button></div><form id="scenario-form" class="form-body" novalidate>${mode === "business" ? businessForm() : policyForm()}<p id="form-error" class="form-error" role="alert"></p></form><div class="control-footer">${mode === "business" ? "A transparent “what if,” using your inputs. All business presets are hypothetical." : "Five equally weighted, synthetic household groups. These are accounting examples, not country estimates."}</div></aside><section class="results" aria-label="Scenario results"><p id="result-status" class="result-status" hidden>Showing the last valid scenario. Fix the highlighted input to update these results.</p><div id="result-content"></div><div class="result-actions"><button class="btn btn-primary" id="save-scenario" type="button">${icon("save")}Save scenario</button><div class="action-group"><button class="btn" id="download" type="button">${icon("download")}Export CSV</button><button class="btn" id="share" type="button">${icon("link")}Copy scenario link</button></div></div></section></div><section class="saved-panel" aria-labelledby="saved-title"><div class="section-heading"><div><h2 id="saved-title" tabindex="-1">Compare your scenarios</h2><p>Save up to three ${mode === "business" ? "business" : "policy"} scenarios in this browser.</p></div><span class="tag" id="save-count">0 / 3 saved</span></div><div id="saved-content"></div></section><div class="below-lab"><div class="context-note"><h3>${mode === "business" ? "The economics behind the decision" : "A price signal. A distributional choice."}</h3><p>${mode === "business" ? "Carbon pricing changes the cost of emissions. A reduction can lower that charge alongside operating costs. Compare annual benefits with upfront investment to explore the trade-off." : "The carbon price sets the charge. The rebate share determines how much revenue goes back to households. In this model, emissions respond to the price, independently of how revenue is returned."}</p></div><div class="context-note"><h3>Keep the assumptions in view</h3><p>${mode === "business" ? "Simple payback remains undiscounted. The separate present-value calculation uses your analysis period and real discount rate with year-end benefits. Both omit financing, depreciation, income taxes and unentered costs. Operating cash surplus is not accounting net income." : "Direct charges and rebates omit wider effects on prices, employment, abatement costs, and welfare. Retained public funds are not assigned an extra emissions benefit."} <a href="${REPO}/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noreferrer">See every formula.</a></p></div></div>`;
+    `<div id="storage-notice"></div>
+    <div class="lab-topline"><div class="preset-group"><span class="preset-label">Try an example</span><div class="preset-bar" role="group" aria-label="Illustrative scenarios">${presets[mode].map((p) => `<button type="button" data-preset="${p.id}" aria-pressed="${p.id === activePreset}">${p.label}</button>`).join("")}</div></div><span class="model-label">Hypothetical inputs · ${mode === "business" ? "constant USD" : "annual USD"}</span></div>
+    <div class="lab-layout"><aside class="controls" aria-label="Scenario inputs"><div class="panel-heading"><h2 id="assumptions-heading" tabindex="-1">Your assumptions</h2><button class="reset" type="button" id="reset">Reset</button></div><button class="lab-shortcut" type="button" id="view-results">View results</button>
+      <form id="scenario-form" class="form-body" novalidate>${mode === "business" ? businessForm() : policyForm()}<p id="form-error" class="form-error" role="alert"></p></form>
+      <div class="control-footer">${mode === "business" ? "All examples are hypothetical. Results update when every input is valid." : "Five equally weighted synthetic households. These are accounting examples, not country estimates."}</div>
+    </aside>
+    <section class="results" aria-label="Scenario results"><div class="results-heading"><h2 id="results-heading" tabindex="-1">Your results</h2><button class="lab-shortcut" type="button" id="edit-assumptions">Edit assumptions</button></div>
+      <p id="result-status" class="result-status" hidden>Showing the last valid scenario. Fix the highlighted input to update these results.</p>
+      <div class="result-actions"><button class="btn btn-primary" id="save-scenario" type="button">${icon("save")}Save scenario</button><div class="action-group"><button class="btn" id="download" type="button">${icon("download")}Export CSV</button><button class="btn" id="share" type="button">${icon("link")}Copy scenario link</button></div></div>
+      <div id="result-content"></div>
+    </section></div>
+    <section class="saved-panel" aria-labelledby="saved-title"><div class="section-heading"><div><h2 id="saved-title" tabindex="-1">Compare saved scenarios</h2><p>Keep up to three ${mode === "business" ? "business" : "policy"} cases in this browser.</p></div><span class="tag" id="save-count">0 / 3 saved</span></div><div id="saved-content"></div></section>
+    <details class="method-details" data-disclosure="${mode}-method"${disclosureOpen(`${mode}-method`)}><summary>Assumptions and limits</summary><div class="below-lab"><div class="context-note"><h3>${mode === "business" ? "The economics behind the decision" : "A price signal and a household rebate"}</h3><p>${mode === "business" ? "Carbon pricing changes the cost of emissions. A reduction can lower that charge alongside operating costs. Compare annual benefits with upfront investment to explore the trade-off." : "The carbon price sets the charge. The rebate share determines how much revenue goes back to households. In this model, emissions respond to the price, independently of how revenue is returned."}</p></div><div class="context-note"><h3>What the model leaves out</h3><p>${mode === "business" ? "Simple payback remains undiscounted. The separate present-value calculation uses your analysis period and real discount rate with year-end benefits. Both omit financing, depreciation, income taxes and unentered costs. Operating cash surplus is not accounting net income." : "Direct charges and rebates omit wider effects on prices, employment, abatement costs, and welfare. Retained public funds are not assigned an extra emissions benefit."} <a href="${REPO}/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noreferrer">See every formula.</a></p></div></div></details>`;
+  $("#view-results").addEventListener("click", () => {
+    $("#results-heading").focus();
+    $("#results-heading").scrollIntoView({ block: "start" });
+  });
+  $("#edit-assumptions").addEventListener("click", () => {
+    $("#assumptions-heading").focus();
+    $("#assumptions-heading").scrollIntoView({ block: "start" });
+  });
+  bindDisclosures();
   $("#scenario-form").addEventListener("submit", (e) => e.preventDefault());
   $("#scenario-form").addEventListener("input", onInput);
   $("#scenario-form").addEventListener("keydown", (event) => {
@@ -250,6 +324,7 @@ function onInput(event) {
   });
   if (invalid.length) {
     const control = invalid[0];
+    invalid.forEach(revealInvalidControl);
     $("#form-error").textContent =
       control.name === "horizonYears"
         ? "Enter a whole number of years from 1 to 30. Results still show your last valid scenario."
@@ -268,6 +343,8 @@ function onInput(event) {
   $("#form-error").textContent = "";
   setActionsDisabled(false);
   persistScenario(data);
+  if (mode === "business") $("#timing-summary").textContent = timingSummary();
+  else $("#policy-assumption-summary").textContent = policyAssumptionSummary();
   renderResults();
 }
 function setActionsDisabled(value) {
@@ -280,12 +357,14 @@ function metric(label, value, detail, kind, featured = false) {
   return `<article class="metric ${featured ? "featured" : ""}"><p class="metric-label">${icon(kind)}${label}</p><p class="metric-value">${value}</p><p class="metric-detail">${detail}</p></article>`;
 }
 function renderResults() {
+  rememberDisclosures();
   current =
     mode === "business"
       ? calculateBusiness(state.business)
       : calculateScenario(state.policy);
   $("#result-content").innerHTML =
     mode === "business" ? businessResults(current) : policyResults(current);
+  bindDisclosures();
   const announcement =
     mode === "business"
       ? `Annual cash benefit ${money(current.annualBenefit)}. ${current.avoidedTonnes > 0 && current.avoidedTonnes < 0.1 ? "less than 0.1" : num(current.avoidedTonnes, 1)} tonnes avoided. Simple payback ${current.paybackYears === null ? "not defined" : years(current.paybackYears) + " years"}. Net present value over ${current.input.horizonYears} years at ${inputNumber(current.input.discountRate)} percent: ${current.netPresentValue === null ? "not defined" : money(current.netPresentValue)}.`
@@ -303,13 +382,14 @@ function businessResults(s) {
       : s.paybackYears > 0 && s.paybackYears < 0.1
         ? "&lt;0.1"
         : years(s.paybackYears);
-  return `<div class="metrics">${metric("Annual cash benefit", cash(s.annualBenefit), "Savings + avoided carbon charge", "wallet", true)}${metric("Emissions avoided", `${esc(tonnes(s.avoidedTonnes))}<span class="metric-unit">t</span>`, `${formats.reductionPercent(s.input.reductionPercent)} of baseline CO₂e / year`, "leaf")}${metric("Simple payback", `${payback}${s.paybackYears !== null ? '<span class="metric-unit">yrs</span>' : ""}`, s.paybackYears === null ? "No finite payback at these inputs" : "Upfront cost ÷ annual benefit", "clock")}</div>${investmentMarkup(s)}<section class="table-panel"><h2>The annual business picture</h2><div class="table-scroll" tabindex="0" role="region" aria-label="Annual business comparison, horizontally scrollable"><table><thead><tr><th scope="col">Measure</th><th scope="col">Current operations</th><th scope="col">With investment</th></tr></thead><tbody><tr><td>Emissions · t CO₂e</td><td>${esc(tonnes(s.input.annualTonnes))}</td><td>${esc(tonnes(s.remainingTonnes))}</td></tr><tr><td>Carbon charge</td><td>${money(s.baselineCarbonCost)}</td><td>${money(s.futureCarbonCost)}</td></tr><tr><td>Operating cash surplus</td><td>${money(s.baselineProfit)}</td><td>${money(s.futureProfit)}</td></tr><tr><td>Operating cash margin</td><td>${pct(s.baselineMargin)}</td><td>${pct(s.futureMargin)}</td></tr><tr><td>Cumulative through year one</td><td>—</td><td class="${s.yearOneNetBenefit >= 0 ? "positive" : "negative"}">${signed(s.yearOneNetBenefit)}</td></tr></tbody></table></div></section>`;
+  return `${investmentMarkup(s, disclosureState.get("business-cashflow"))}<div class="metrics summary-metrics">${metric("Annual cash benefit", cash(s.annualBenefit), "Savings + avoided carbon charge", "wallet", true)}${metric("Emissions avoided", `${esc(tonnes(s.avoidedTonnes))}<span class="metric-unit">t</span>`, `${formats.reductionPercent(s.input.reductionPercent)} of baseline CO₂e / year`, "leaf")}${metric("Simple payback", `${payback}${s.paybackYears !== null ? '<span class="metric-unit">yrs</span>' : ""}`, s.paybackYears === null ? "No finite payback at these inputs" : "Upfront cost ÷ annual benefit", "clock")}</div><details class="table-panel report-details" data-disclosure="business-annual"${disclosureOpen("business-annual")}><summary>Annual business details</summary><div class="table-scroll" tabindex="0" role="region" aria-label="Annual business comparison, horizontally scrollable"><table><thead><tr><th scope="col">Measure</th><th scope="col">Current operations</th><th scope="col">With investment</th></tr></thead><tbody><tr><td>Emissions · t CO₂e</td><td>${esc(tonnes(s.input.annualTonnes))}</td><td>${esc(tonnes(s.remainingTonnes))}</td></tr><tr><td>Carbon charge</td><td>${money(s.baselineCarbonCost)}</td><td>${money(s.futureCarbonCost)}</td></tr><tr><td>Operating cash surplus</td><td>${money(s.baselineProfit)}</td><td>${money(s.futureProfit)}</td></tr><tr><td>Operating cash margin</td><td>${pct(s.baselineMargin)}</td><td>${pct(s.futureMargin)}</td></tr><tr><td>Cumulative through year one</td><td>—</td><td class="${s.yearOneNetBenefit >= 0 ? "positive" : "negative"}">${signed(s.yearOneNetBenefit)}</td></tr></tbody></table></div></details>`;
 }
 function policyResults(s) {
   const max = Math.max(...s.households.map((h) => Math.abs(h.net))) || 1;
-  return `<div class="metrics">${metric("Annual household dividend", cash(s.dividend), "Equal payment to each household", "wallet", true)}${metric("Modeled emissions cut", `${percentNumber(s.reductionRate * 100)}<span class="metric-unit">%</span>`, `${esc(tonnes(s.avoidedTonnes, 2))} t CO₂e / household / year`, "leaf")}${metric("Retained public funds", cash(s.publicFundsPerHousehold), "Per household / year", "people")}</div><section class="chart-panel"><div class="section-heading"><div><h2>Who receives more than they pay?</h2><p>Annual dividend minus carbon charge · USD per household · relative bar scale</p></div><span class="tag">${s.input.carbonPrice === 0 ? "No carbon charge" : s.winners + " of 5 groups ≥ $0"}</span></div><div class="policy-bars" role="img" aria-label="Net annual transfers by income group. Bar lengths scale to the largest absolute transfer in this scenario. Rounded values are in the table below; CSV preserves calculation precision.">${s.households.map((h) => `<div class="policy-bar-row"><span>${h.label}</span><div class="bar-track"><span class="bar ${h.net >= 0 ? "positive" : "negative"}" style="width:${(Math.abs(h.net) / max) * 48}%"></span></div><output class="${h.net >= 0 ? "positive" : "negative"}">${signed(h.net)}</output></div>`).join("")}</div><div class="bar-labels"><span>Net charge</span><span>Net dividend</span></div><p class="chart-interpretation">Collected revenue is balanced (amounts rounded): <strong>${money(s.averageTax)}</strong> per household becomes <strong>${money(s.dividend)}</strong> in dividends and <strong>${money(s.publicFundsPerHousehold)}</strong> in retained funds.</p></section><section class="table-panel"><h2>Five illustrative household groups</h2><div class="table-scroll" tabindex="0" role="region" aria-label="Household charges and transfers, horizontally scrollable"><table class="policy-table"><thead><tr><th scope="col">Income group</th><th scope="col">Income / yr</th><th scope="col">Charge / yr</th><th scope="col">Net transfer / yr</th></tr></thead><tbody>${s.households.map((h) => `<tr><td>${h.label}</td><td>${money(h.income)}</td><td>${money(h.tax)}</td><td class="${h.net >= 0 ? "positive" : "negative"}">${signed(h.net)}</td></tr>`).join("")}</tbody></table></div></section>`;
+  return `<div class="metrics">${metric("Annual household dividend", cash(s.dividend), "Equal payment to each household", "wallet", true)}${metric("Modeled emissions cut", `${percentNumber(s.reductionRate * 100)}<span class="metric-unit">%</span>`, `${esc(tonnes(s.avoidedTonnes, 2))} t CO₂e / household / year`, "leaf")}${metric("Retained public funds", cash(s.publicFundsPerHousehold), "Per household / year", "people")}</div><section class="chart-panel"><div class="section-heading"><div><h2>Who receives more than they pay?</h2><p>Annual dividend minus carbon charge · USD per household · relative bar scale</p></div><span class="tag">${s.input.carbonPrice === 0 ? "No carbon charge" : s.winners + " of 5 groups ≥ $0"}</span></div><div class="policy-bars" role="img" aria-label="Net annual transfers by income group. Bar lengths scale to the largest absolute transfer in this scenario. Rounded values are in the table below; CSV preserves calculation precision.">${s.households.map((h) => `<div class="policy-bar-row"><span>${h.label}</span><div class="bar-track"><span class="bar ${h.net >= 0 ? "positive" : "negative"}" style="width:${(Math.abs(h.net) / max) * 48}%"></span></div><output class="${h.net >= 0 ? "positive" : "negative"}">${signed(h.net)}</output></div>`).join("")}</div><div class="bar-labels"><span>Net charge</span><span>Net dividend</span></div><p class="chart-interpretation">Collected revenue is balanced (amounts rounded): <strong>${money(s.averageTax)}</strong> per household becomes <strong>${money(s.dividend)}</strong> in dividends and <strong>${money(s.publicFundsPerHousehold)}</strong> in retained funds.</p><p class="policy-scope">Direct transfers only. Effects on prices, employment, abatement costs and welfare are excluded; retained funds have no modeled emissions benefit.</p></section><details class="table-panel report-details" data-disclosure="policy-table"${disclosureOpen("policy-table")}><summary>Five illustrative household groups</summary><div class="table-scroll" tabindex="0" role="region" aria-label="Household charges and transfers, horizontally scrollable"><table class="policy-table"><thead><tr><th scope="col">Income group</th><th scope="col">Income / yr</th><th scope="col">Charge / yr</th><th scope="col">Net transfer / yr</th></tr></thead><tbody>${s.households.map((h) => `<tr><td>${h.label}</td><td>${money(h.income)}</td><td>${money(h.tax)}</td><td class="${h.net >= 0 ? "positive" : "negative"}">${signed(h.net)}</td></tr>`).join("")}</tbody></table></div></details>`;
 }
 function renderSaved() {
+  rememberDisclosures();
   const saved = state.saved.filter((s) => s.mode === mode);
   $("#save-count").textContent = `${saved.length} / 3 saved`;
   $("#saved-content").innerHTML = saved.length
@@ -319,7 +399,7 @@ function renderSaved() {
             mode === "business"
               ? calculateBusiness(s.input)
               : calculateScenario(s.input);
-          return `<article class="saved-item"><h3>${esc(s.name)}</h3><p>${formats.carbonPrice(s.input.carbonPrice)}${mode === "business" ? ` · ${formats.reductionPercent(s.input.reductionPercent)} lower emissions` : ` · ${formats.rebateShare(s.input.rebateShare)} returned`}</p><div class="saved-number">${cash(mode === "business" ? r.annualBenefit : r.dividend)}</div><p>${mode === "business" ? "annual cash benefit" : "annual household dividend"}<br>${mode === "business" ? (r.paybackYears === null ? "No finite payback" : years(r.paybackYears) + " years simple payback") : pct(r.reductionRate * 100) + " modeled emissions cut"}</p><div class="saved-actions"><button type="button" data-load="${esc(s.id)}" aria-label="Load ${esc(s.name)}">Load</button><button type="button" data-remove="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">Remove</button></div></article>`;
+          return `<article class="saved-item"><h3>${esc(s.name)}</h3><p>${formats.carbonPrice(s.input.carbonPrice)}${mode === "business" ? ` · ${formats.reductionPercent(s.input.reductionPercent)} lower emissions` : ` · ${formats.rebateShare(s.input.rebateShare)} returned`}</p><div class="saved-number">${mode === "business" ? (r.netPresentValue === null ? "Not defined" : `${r.netPresentValue > 0 ? "+" : ""}${cash(r.netPresentValue)}`) : cash(r.dividend)}</div><p>${mode === "business" ? "net present value" : "annual household dividend"}</p>${mode === "business" ? `<p class="saved-timing">${s.input.horizonYears} years · ${inputNumber(s.input.discountRate)}% real rate</p><p class="saved-details">${cash(r.annualBenefit)} annual cash benefit<br>${r.paybackYears === null ? "No finite payback" : years(r.paybackYears) + " years simple payback"}</p>` : `<p class="saved-details">${pct(r.reductionRate * 100)} modeled emissions cut</p>`}<div class="saved-actions"><button type="button" data-load="${esc(s.id)}" aria-label="Load ${esc(s.name)}">Load</button><button type="button" data-remove="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">Remove</button></div></article>`;
         })
         .join("")}</div><div id="comparison-content"></div>`
     : '<p class="empty-saved">A useful comparison starts with one scenario. Adjust your assumptions, then select “Save scenario.”</p>';
@@ -346,6 +426,7 @@ function renderSaved() {
   );
 }
 function renderComparison() {
+  rememberDisclosures();
   const saved = state.saved.filter((item) => item.mode === mode);
   if (saved.length < 2) {
     $("#comparison-content").innerHTML = '<p class="comparison-explanation">Save a second case to compare every assumption and the main outcomes, then export the comparison.</p>';
@@ -355,7 +436,8 @@ function renderComparison() {
   if (!saved.some((item) => item.id === comparisonReferences[mode]))
     comparisonReferences[mode] = saved[0].id;
   const comparison = buildComparison(mode, saved, comparisonReferences[mode]);
-  $("#comparison-content").innerHTML = comparisonMarkup(comparison);
+  $("#comparison-content").innerHTML = comparisonMarkup(comparison, disclosureState.get(`${mode}-comparison-assumptions`));
+  bindDisclosures();
   $("#comparison-reference").addEventListener("change", (event) => {
     const selected = state.saved.filter((item) => item.mode === mode)
       .find((_, index) => String(index) === event.target.value);
@@ -457,6 +539,7 @@ function renderContribute() {
     `<div class="contribute-intro"><section class="contribute-hero"><span class="tag">Open source · MIT licensed</span><h2>Small contributions.<br>Useful climate conversations.</h2><p>Help make the economics of a lower-carbon economy easier to explore. Bring your business knowledge, research skills, or code.</p><a class="btn btn-primary" href="${REPO}" target="_blank" rel="noreferrer">Explore the repository</a></section><section class="roadmap-card"><h2>Choose a useful starting point</h2><div class="roadmap-step"><span class="step-marker">1</span><div><h3>Reproduce a scenario</h3><p>Try a preset, change an assumption, and export the numbers. Every formula is documented and tested.</p></div></div><div class="roadmap-step"><span class="step-marker">2</span><div><h3>Improve one thing</h3><p>Validate a business case, improve accessibility, or propose a sourced extension to the model.</p></div></div><div class="roadmap-step"><span class="step-marker">3</span><div><h3>Share your evidence</h3><p>Open a focused pull request with a reproducible example, your assumptions, and relevant tests.</p></div></div></section></div><section class="achievement-section"><h2>Three ways to make this better</h2><p>The project grows through useful work at the intersection of business, economics, and the environment.</p><div class="achievement-list"><article class="achievement-card"><span class="tag">Business</span><h3>Build a sourced case study</h3><p>Document a small-business transition with transparent costs, savings, emissions boundaries, and uncertainty.</p></article><article class="achievement-card"><span class="tag">Economics</span><h3>Test what drives the result</h3><p>Explore discounting, asset life, household incidence, or sensitivity. Explain where the simple model stops.</p></article><article class="achievement-card"><span class="tag">Environment</span><h3>Make emissions inputs stronger</h3><p>Propose a versioned emissions-factor dataset with sources, geographic scope, units, and licensing.</p></article></div></section><div class="below-lab"><div class="context-note"><h3>Contribute with confidence</h3><p><a href="${REPO}/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Read the contribution guide</a>, browse <a href="${REPO}/issues" target="_blank" rel="noreferrer">open issues</a>, or ask a substantive question in <a href="${REPO}/discussions" target="_blank" rel="noreferrer">Discussions</a>.</p></div><div class="context-note"><h3>A deliberately transparent model</h3><p>Presets use hypothetical data. You can inspect <a href="${REPO}/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noreferrer">the formulas and sources</a> and run the same numerical checks locally.</p></div></div>`;
 }
 function route() {
+  rememberDisclosures();
   shareRequest++;
   dismissShareFallback();
   clearTimeout(toastTimer);
@@ -483,16 +566,16 @@ function route() {
   });
   $("#page-title").innerHTML =
     mode === "business"
-      ? "Make the <em>green</em> case."
+      ? "Explore a lower-carbon investment."
       : mode === "policy"
-        ? "A fairer path to <em>less.</em>"
-        : "Build something that <em>matters.</em>";
+        ? "Understand the carbon-price trade-off."
+        : "Build a more useful climate lab.";
   $("#hero-copy").innerHTML =
     mode === "business"
-      ? 'See what lower emissions could mean for your business.<br class="desktop-break"> Explore the trade-offs. Make the assumptions your own.'
+      ? 'Change the assumptions. See the costs, cash flows and emissions together.'
       : mode === "policy"
-        ? 'Explore how carbon pricing and household rebates work together.<br class="desktop-break"> One price signal. Different effects across the income distribution.'
-        : 'A shared space for better questions about business and the planet.<br class="desktop-break"> Start with a model. Make it more useful together.';
+        ? 'Explore a carbon price and equal household rebates. See who pays and who receives.'
+        : 'Improve the evidence, test an assumption, or make this open tool easier to use.';
   document.title = `Carbon Commons — ${mode === "business" ? "Business lab" : mode === "policy" ? "Policy lab" : "Build together"}`;
   if (mode === "contribute") renderContribute();
   else renderLab();

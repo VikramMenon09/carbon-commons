@@ -45,3 +45,14 @@ test("policy percentage differences are labeled in percentage points", () => {
   assert.doesNotMatch(html, /Compare investment results/);
   assert.equal((html.match(/scope="row"/g) || []).length, 17);
 });
+
+
+test("comparison assumption visibility is a view preference and never removes evidence", () => {
+  const comparison = buildComparison("business", [record("base"), record("alternative", { ...BUSINESS_DEFAULTS, horizonYears: 10 })]);
+  const closed = comparisonMarkup(comparison);
+  const open = comparisonMarkup(comparison, true);
+  assert.match(closed, /data-disclosure="business-comparison-assumptions"><summary>/);
+  assert.match(open, /data-disclosure="business-comparison-assumptions" open>/);
+  assert.equal((closed.match(/scope="row"/g) || []).length, 24);
+  assert.equal(open.replace('data-disclosure="business-comparison-assumptions" open', 'data-disclosure="business-comparison-assumptions"'), closed);
+});

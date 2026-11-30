@@ -1,0 +1,33 @@
+# A simpler lab interface
+
+Carbon Commons 1.4 keeps the verified models and all existing inputs while giving the first visit a shorter path from assumptions to results.
+
+## Start with the decision
+
+Choose **Business lab** or **Policy lab**, then try one of the clearly labeled hypothetical examples. In the business lab, the main controls are upfront investment, annual savings, baseline emissions, assumed reduction and carbon price. **Period and discount rate** exposes the timing inputs; its closed summary still shows the chosen years and real rate. **Business context** holds revenue and operating costs, which affect the operating cash surplus and margins but not the investment's incremental benefit.
+
+In the policy lab, price and the share returned to households stay in the main form. **Response and household size** holds the additional assumptions and summarizes their current values. The policy calculation remains separate from the business model.
+
+**View results** moves focus to the result heading. **Edit assumptions** returns to the form heading. These shortcuts do not alter the inputs or route, and they remain available when a draft is invalid. The result notice then makes clear that the numbers still describe the last valid scenario.
+
+## Results first, evidence on demand
+
+The single Save scenario / Export CSV / Copy scenario link toolbar sits above the report. It stays close to the result heading regardless of the number of years. It is not a sticky overlay and does not cover fields or keyboard focus.
+
+The business result leads with NPV and its period/rate. Annual cash benefit, emissions avoided and simple payback remain visible below it. **Review cash flow by year** opens the other investment totals, chart and complete year-zero-through-final-year ledger. **Annual business details** opens the operating comparison. The policy table and complete saved-comparison assumptions use similar named disclosures. These evidence sections start closed; the saved comparison's outcome table remains immediately available.
+
+Opening detail changes only the view. Every row remains part of the model result and the same full-precision CSV. Large totals use compact display labels where needed; exports retain calculation precision. The hypothetical-input label, model limits, undefined-NPV explanation, invalid-draft notice and storage-recovery notice remain visible without opening an evidence section.
+
+Disclosure choices stay in this tab while editing, loading, resetting, switching labs or choosing another saved reference. Reloading begins with the simple view again. These choices do not write browser scenario storage. If validation finds an invalid control inside a closed group, every containing disclosure opens without moving the user's typing focus.
+
+Saved business cards include their NPV, years and real rate as well as annual benefit and simple payback. Cases that differ only in timing are therefore distinguishable before opening the full comparison.
+
+## Presentation and accessibility
+
+The warm neutral canvas, dark text, editorial headings, fine rules and restrained controls are inspired by the [Anthropic homepage](https://www.anthropic.com/) and [research page](https://www.anthropic.com/research), inspected on 30 November 2026. Carbon Commons retains its own brand, existing licensed local fonts, copy and assets. No third-party page artwork, font files or brand marks were copied.
+
+Native inputs, buttons and `details`/`summary` controls keep keyboard behavior. Tables retain captions, row/column headers and named, focusable horizontal scroll regions. Navigation keeps current-page semantics, a skip link, result announcements and focus restoration. Body copy and explanatory notes use at least 16px; controls, chart labels and table labels remain at least 14px. No new tracking, accounts, application backend or dependencies are introduced.
+
+## Maintenance checks
+
+When changing the interface, exercise both labs at 320px, 375px and a desktop width. Check the two focus shortcuts, invalid values in collapsed input groups, disclosure retention after live edits and reference changes, all save/load/remove actions, both CSVs and copied links. Check a 30-year ledger, large and tiny values, undefined PV, existing shared links and damaged browser storage. Confirm that the first action toolbar stays above the report and no page-wide horizontal overflow appears. The UI event tests cover state and handler behavior; real-browser checks are still needed for native controls, keyboard navigation and layout.
