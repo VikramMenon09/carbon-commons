@@ -9,6 +9,7 @@ Carbon Commons is a zero-dependency interactive lab for exploring carbon costs, 
 ## What you can do
 
 - **Business lab:** enter revenue, operating costs, emissions, a carbon price, investment cost, and annual savings. Compare annual outcomes and simple payback, then choose a 1–30 year period and real discount rate to see net present value and every year's cash flow. See the [investment timeline guide](docs/INVESTMENT.md).
+- **Explore carbon prices:** hold the other business assumptions fixed and compare six illustrative prices plus your exact current price. Export the inputs, outcomes and full annual ledger for every trial. See the [price sensitivity guide](docs/SENSITIVITY.md).
 - **Policy lab:** vary a carbon price, revenue recycling, assumed emissions response, and household size. Compare direct charges and equal rebates across five synthetic income groups.
 - **Compare scenarios:** save three business and three policy cases in browser-local storage. With two or more cases, compare every assumption and the main modeled outcomes side by side, choose a reference for the differences, and export the whole comparison to one CSV. Reload individual cases or copy reproducible links. See the [comparison guide](docs/COMPARISONS.md).
 
@@ -40,6 +41,7 @@ Tests exercise independently calculated examples, conservation of policy revenue
 | `dist/index.html`, `dist/styles.css`, `dist/app.js` | Responsive interface and charts                               |
 | `dist/business.js`                                  | Business operating-cash-flow and emissions accounting         |
 | `dist/investment.js`, `dist/investment-view.js`       | Discounted cash-flow ledger, timeline and investment summaries |
+| `dist/sensitivity.js`, `dist/sensitivity-view.js`     | Fixed-assumption carbon-price trials, accessible table and complete CSV |
 | `dist/model.js`                                     | Household carbon-charge and rebate accounting                 |
 | `dist/state.js`                                     | Validation of stored records and shareable scenarios          |
 | `dist/workspace.js`                                 | Working scenarios, safe recovery, and browser-storage updates |

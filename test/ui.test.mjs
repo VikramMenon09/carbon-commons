@@ -62,6 +62,9 @@ async function appHarness(
             nodes.delete("#comparison-reference");
             nodes.delete("#download-comparison");
           }
+          if (selector === "#result-content" || selector === "#app") {
+            nodes.delete("#download-sensitivity");
+          }
         },
         textContent: "",
         dataset: {},
@@ -89,11 +92,13 @@ async function appHarness(
     }
     return nodes.get(selector);
   }
-  const query = (selector) =>
-    selector === "#recover-storage" &&
-    !node("#storage-notice").innerHTML.includes('id="recover-storage"')
-      ? null
-      : node(selector);
+  const query = (selector) => {
+    if (selector === "#recover-storage" &&
+        !node("#storage-notice").innerHTML.includes('id="recover-storage"')) return null;
+    if (selector === "#download-sensitivity" &&
+        !node("#result-content").innerHTML.includes('id="download-sensitivity"')) return null;
+    return node(selector);
+  };
   const values = freshState().business;
   const labels = {
     revenue: "Revenue",
@@ -267,6 +272,75 @@ async function appHarness(
     restore,
   };
 }
+
+test("sensitivity exports current valid assumptions and remains blocked through invalid drafts", async () => {
+  const app = await appHarness();
+  const currentTrial = (csv) => csv.split("\r\n").find((line) => line.startsWith("50,true,")).split(",");
+  try {
+    assert.equal(app.disclosure("business-sensitivity").open, false);
+    app.toggle("business-sensitivity", true);
+    assert.equal(app.writes.length, 0);
+    app.input("annualSavings", 5000);
+    assert.equal(app.disclosure("business-sensitivity").open, true);
+    const validHTML = app.node("#result-content").innerHTML;
+    const validStorage = app.raw;
+    app.click("#download-sensitivity");
+    assert.equal(app.downloads.at(-1).name, "carbon-commons-business-price-sensitivity.csv");
+    const csv = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.match(csv, /Annual operating savings excluding carbon charge \(USD\/year\),5000\r\n/);
+    assert.equal(currentTrial(csv)[9], "8750");
+    assert.equal(currentTrial(csv)[15], "-6250");
+    assert.equal(app.raw, validStorage, "Export must not write scenario storage");
+    app.input("annualSavings", "");
+    assert.equal(app.node("#download-sensitivity").disabled, true);
+    assert.equal(app.node("#result-status").hidden, false);
+    assert.equal(app.node("#result-content").innerHTML, validHTML);
+    assert.equal(app.raw, validStorage);
+    app.click("#download-sensitivity");
+    assert.equal(app.downloads.length, 1, "Even direct handler invocation must reject an invalid draft");
+    app.input("annualSavings", 7000);
+    assert.equal(app.node("#download-sensitivity").disabled, false);
+    assert.equal(app.disclosure("business-sensitivity").open, true);
+    app.click("#download-sensitivity");
+    const repaired = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.equal(currentTrial(repaired)[9], "10750");
+    assert.equal(currentTrial(repaired)[15], "3750", "Recreated button must export the newly valid report");
+    const writes = app.writes.length;
+    app.navigate("#policy");
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /download-sensitivity|business-sensitivity/);
+    app.navigate("#business");
+    assert.equal(app.disclosure("business-sensitivity").open, true);
+    assert.equal(app.writes.length, writes);
+    app.runTimers();
+  } finally { app.restore(); }
+});
+
+test("saved exact off-grid inputs generate a seven-price report without changing the shared or stored schema", async () => {
+  const state = freshState();
+  state.business.carbonPrice = 60.25;
+  const original = JSON.stringify(state);
+  let copied;
+  const app = await appHarness(original, { writeText: async (text) => { copied = text; } });
+  try {
+    assert.match(app.node("#result-content").innerHTML, /7 illustrative prices/);
+    assert.match(app.node("#result-content").innerHTML, /class="current-price-row"><th scope="row">60\.25</);
+    assert.equal(app.raw, original);
+    app.toggle("business-sensitivity", true);
+    app.click("#download-sensitivity");
+    const csv = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.match(csv, /^60\.25,true,/m);
+    await app.click("#share");
+    assert.match(copied, /carbonPrice=60\.25/);
+    assert.doesNotMatch(copied, /sensitivity|prices=/);
+    app.click("#save-scenario");
+    assert.deepEqual(JSON.parse(app.raw).saved[0].input, state.business);
+    app.click("#reset");
+    assert.equal(app.disclosure("business-sensitivity").open, true);
+    assert.match(app.node("#result-content").innerHTML, /6 illustrative prices/);
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /scope="row">60\.25</);
+    app.runTimers();
+  } finally { app.restore(); }
+});
 
 test("timing edits preserve valid results until repaired and flow through saving, sharing and CSV", async () => {
   let copied;

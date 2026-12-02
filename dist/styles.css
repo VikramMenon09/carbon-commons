@@ -336,6 +336,18 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 .investment-ledger th[scope="row"] { white-space: nowrap; }
 .policy-table { min-width: 560px; }
 .report-details .table-panel { margin: 0; padding-bottom: 16px; }
+.sensitivity-content { padding: 12px 0 20px; }
+.sensitivity-content > p { max-width: 74ch; font-size: 16px; }
+.sensitivity-table { min-width: 660px; }
+.sensitivity-table tr > th:first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); border-right: 1px solid var(--line); padding-right: 14px; }
+.sensitivity-table .current-price-row { background: var(--accent-pale); }
+.sensitivity-table tr.current-price-row > th:first-child { padding-left: 10px; color: var(--ink); background: var(--accent-pale); }
+.current-price-label { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; }
+.sensitivity-content > .sensitivity-context { margin: 16px 0 8px; font-size: 14px; font-weight: 500; }
+.sensitivity-content > .sensitivity-scroll-note { margin-bottom: 16px; color: var(--muted); font-size: 16px; }
+.sensitivity-note { margin-top: 16px; color: var(--muted); }
+.sensitivity-export { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 20px; }
+.sensitivity-export p { color: var(--muted); font-size: 16px; }
 
 /* Policy results */
 .policy-scope { margin: 16px 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
