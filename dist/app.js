@@ -9,6 +9,8 @@ import { createWorkspace } from "./workspace.js";
 import { buildComparison, comparisonToCSV } from "./comparison.js";
 import { comparisonMarkup } from "./comparison-view.js";
 import { investmentMarkup } from "./investment-view.js";
+import { buildCarbonPriceSensitivity, sensitivityToCSV } from "./sensitivity.js";
+import { sensitivityMarkup } from "./sensitivity-view.js";
 import {
   number as num,
   money,
@@ -351,6 +353,8 @@ function setActionsDisabled(value) {
   ["save-scenario", "download", "share"].forEach((id) => {
     $(`#${id}`).disabled = value;
   });
+  const sensitivityExport = $("#download-sensitivity");
+  if (sensitivityExport) sensitivityExport.disabled = value;
   $("#result-status").hidden = !value;
 }
 function metric(label, value, detail, kind, featured = false) {
@@ -362,9 +366,17 @@ function renderResults() {
     mode === "business"
       ? calculateBusiness(state.business)
       : calculateScenario(state.policy);
+  const sensitivity = mode === "business" ? buildCarbonPriceSensitivity(current.input) : null;
   $("#result-content").innerHTML =
-    mode === "business" ? businessResults(current) : policyResults(current);
+    mode === "business"
+      ? businessResults(current) + sensitivityMarkup(sensitivity, disclosureState.get("business-sensitivity"))
+      : policyResults(current);
   bindDisclosures();
+  if (sensitivity) $("#download-sensitivity").addEventListener("click", () => {
+    if (mode !== "business" || $("#download-sensitivity")?.disabled) return;
+    downloadCSV(sensitivityToCSV(sensitivity), "price-sensitivity");
+    toast("Sensitivity CSV exported with every price, assumption and annual cash-flow row.");
+  });
   const announcement =
     mode === "business"
       ? `Annual cash benefit ${money(current.annualBenefit)}. ${current.avoidedTonnes > 0 && current.avoidedTonnes < 0.1 ? "less than 0.1" : num(current.avoidedTonnes, 1)} tonnes avoided. Simple payback ${current.paybackYears === null ? "not defined" : years(current.paybackYears) + " years"}. Net present value over ${current.input.horizonYears} years at ${inputNumber(current.input.discountRate)} percent: ${current.netPresentValue === null ? "not defined" : money(current.netPresentValue)}.`

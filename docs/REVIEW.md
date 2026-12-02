@@ -1,5 +1,15 @@
 # Verification record
 
+## 1.5.0 carbon-price sensitivity — 1 December 2026
+
+A worker implemented the pure sensitivity calculation and CSV export, then independently reviewed the lead's controller, interface and documentation integration. The six illustrative prices plus the exact current price reuse the existing business and investment engines. Eleven model, state, formatting and entry-point files remain byte-identical to 1.4.0; saved and shared assumptions retain their existing schema.
+
+Executed checks: all 163 Node tests and syntax checks pass. An independent 1,200-digit Python Decimal oracle checks 50 scenarios, 329 price trials, 4,034 annual rows, 29,139 model quantities and 29,589 numeric CSV cells. It accounts for the existing binary64 annual-benefit boundary before independently computing discounted values. Chrome checks cover default and off-grid prices, invalid-draft recovery, saved cases, sharing, all three business exports, policy navigation, disclosure state, keyboard scrolling, 30-year ledgers, true zero, tiny negative and unrepresentable results. Desktop, 375px and 320px layouts are checked for page overflow and pinned price labels.
+
+Actual Claude Opus 5.5 statically reviewed 31 full files, all 13 initially changed files, five screenshots and the verification evidence, with tools disabled. It found a CSS specificity defect that left the pinned current-price cell unshaded. The lead reproduced the conflicting computed backgrounds, corrected the selector, and added browser assertions for the highlighted opaque cell before and after horizontal scrolling. Explanatory notes now use 16px, narrow-screen instructions are explicit, and export documentation includes comparison and sensitivity. The final changes and updated screenshots are supplied for a bounded follow-up review; its returned verdict and scope are retained in the release receipt.
+
+Claude did not execute tests or operate a browser. The browser pass uses Chrome and keyboard checks, not a complete screen-reader, Safari or Firefox matrix. Prices are hypothetical inputs, not observed data or forecasts. Exact-head CI and deployed assets are verified separately at publication.
+
 ## 1.4.0 simpler interface — 30 November 2026
 
 This presentation and interaction release keeps the eight numerical, input, state and export modules byte-identical to verified 1.3.0. A design manager and a separate interface worker researched the current Anthropic homepage/research layout, implemented a warmer editorial presentation, and shortened the path from assumptions to results. Carbon Commons retains its own assets, local licensed fonts and identity.
