@@ -11,6 +11,8 @@ import { comparisonMarkup } from "./comparison-view.js";
 import { investmentMarkup } from "./investment-view.js";
 import { buildCarbonPriceSensitivity, sensitivityToCSV } from "./sensitivity.js";
 import { sensitivityMarkup } from "./sensitivity-view.js";
+import { MAX_SCENARIO_FILE_BYTES, parseScenarioFile, serializeScenarioFile } from "./scenario-file.js";
+import { scenarioFilePreview } from "./scenario-file-view.js";
 import {
   number as num,
   money,
@@ -79,6 +81,8 @@ let toastTimer;
 let announcementTimer;
 let shareRequest = 0;
 let shareFallback = null;
+let scenarioFileRequest = 0;
+let pendingScenarioFile = null;
 const comparisonReferences = { business: null, policy: null };
 // View preferences stay in this tab; changing a disclosure never saves assumptions.
 const disclosureState = new Map();
@@ -255,6 +259,8 @@ function policyForm() {
     </div></details>`;
 }
 function renderLab() {
+  scenarioFileRequest++;
+  pendingScenarioFile = null;
   rememberDisclosures();
   const match = presets[mode].find((p) =>
     Object.keys(defaults[mode]).every((k) => p.input[k] === state[mode][k]),
@@ -272,7 +278,15 @@ function renderLab() {
       <div class="result-actions"><button class="btn btn-primary" id="save-scenario" type="button">${icon("save")}Save scenario</button><div class="action-group"><button class="btn" id="download" type="button">${icon("download")}Export CSV</button><button class="btn" id="share" type="button">${icon("link")}Copy scenario link</button></div></div>
       <div id="result-content"></div>
     </section></div>
-    <section class="saved-panel" aria-labelledby="saved-title"><div class="section-heading"><div><h2 id="saved-title" tabindex="-1">Compare saved scenarios</h2><p>Keep up to three ${mode === "business" ? "business" : "policy"} cases in this browser.</p></div><span class="tag" id="save-count">0 / 3 saved</span></div><div id="saved-content"></div></section>
+    <section class="saved-panel" aria-labelledby="saved-title"><div class="section-heading"><div><h2 id="saved-title" tabindex="-1">Compare saved scenarios</h2><p>Keep up to three ${mode === "business" ? "business" : "policy"} cases in this browser.</p></div><span class="tag" id="save-count">0 / 3 saved</span></div><div id="saved-content"></div>
+      <details class="scenario-files" data-disclosure="scenario-files"${disclosureOpen("scenario-files")}><summary>Back up or import saved cases</summary><div class="file-body">
+        <h3 id="scenario-files-heading" tabindex="-1">Take your saved cases with you</h3>
+        <p>Export saved business and policy cases together, or review a file before adding its cases. Files contain the saved names and numerical assumptions.</p>
+        <div class="file-actions"><button type="button" class="btn" id="export-scenario-file">Export saved cases (JSON)</button><span id="scenario-file-count"></span></div>
+        <div class="file-picker"><label for="scenario-file-input">Choose a scenario file</label><input type="file" id="scenario-file-input" accept=".json,application/json" aria-describedby="scenario-file-help"><p id="scenario-file-help">A Carbon Commons scenario JSON file, up to 32 KiB. Processed in this browser. Review the assumptions before adding cases.</p></div>
+        <p id="scenario-file-status" role="status" aria-live="polite"></p><p id="scenario-file-error" class="form-error" role="alert"></p><div id="scenario-file-preview"></div>
+      </div></details>
+    </section>
     <details class="method-details" data-disclosure="${mode}-method"${disclosureOpen(`${mode}-method`)}><summary>Assumptions and limits</summary><div class="below-lab"><div class="context-note"><h3>${mode === "business" ? "The economics behind the decision" : "A price signal and a household rebate"}</h3><p>${mode === "business" ? "Carbon pricing changes the cost of emissions. A reduction can lower that charge alongside operating costs. Compare annual benefits with upfront investment to explore the trade-off." : "The carbon price sets the charge. The rebate share determines how much revenue goes back to households. In this model, emissions respond to the price, independently of how revenue is returned."}</p></div><div class="context-note"><h3>What the model leaves out</h3><p>${mode === "business" ? "Simple payback remains undiscounted. The separate present-value calculation uses your analysis period and real discount rate with year-end benefits. Both omit financing, depreciation, income taxes and unentered costs. Operating cash surplus is not accounting net income." : "Direct charges and rebates omit wider effects on prices, employment, abatement costs, and welfare. Retained public funds are not assigned an extra emissions benefit."} <a href="${REPO}/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noreferrer">See every formula.</a></p></div></div></details>`;
   $("#view-results").addEventListener("click", () => {
     $("#results-heading").focus();
@@ -306,6 +320,8 @@ function renderLab() {
   $("#save-scenario").addEventListener("click", saveScenario);
   $("#download").addEventListener("click", download);
   $("#share").addEventListener("click", share);
+  $("#export-scenario-file").addEventListener("click", exportScenarioFile);
+  $("#scenario-file-input").addEventListener("change", readScenarioFile);
   renderStorageNotice();
   renderResults();
   renderSaved();
@@ -436,6 +452,7 @@ function renderSaved() {
       toast("Saved scenario removed.");
     }),
   );
+  renderScenarioFiles();
 }
 function renderComparison() {
   rememberDisclosures();
@@ -465,11 +482,12 @@ function renderComparison() {
     toast("Saved comparison CSV exported with inputs, differences, units, and app version.");
   });
 }
-function saveScenario() {
-  const id =
-    globalThis.crypto?.randomUUID?.() ||
+function newScenarioId() {
+  return globalThis.crypto?.randomUUID?.() ||
     `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const result = workspace.saveScenario(mode, state[mode], id);
+}
+function saveScenario() {
+  const result = workspace.saveScenario(mode, state[mode], newScenarioId());
   renderStorageNotice();
   renderSaved();
   if (result.outcome === "full") {
@@ -486,6 +504,98 @@ function saveScenario() {
       : "Scenario kept for this session. Export or copy a link to keep it.",
   );
 }
+function renderScenarioFiles(focusPreview = false) {
+  const button = $("#export-scenario-file");
+  if (!button) return;
+  button.disabled = state.saved.length === 0;
+  $("#scenario-file-count").textContent = `${state.saved.length} saved ${state.saved.length === 1 ? "case" : "cases"} across both labs`;
+  const preview = $("#scenario-file-preview");
+  if (!pendingScenarioFile) {
+    preview.innerHTML = "";
+    return;
+  }
+  const focused = document.activeElement?.id;
+  const openedCases = new Set([...document.querySelectorAll("details[data-file-case]")]
+    .filter(detail => detail.open).map(detail => detail.dataset.fileCase));
+  const plan = workspace.previewScenarioImport(pendingScenarioFile.data.scenarios);
+  preview.innerHTML = scenarioFilePreview(pendingScenarioFile.data, pendingScenarioFile.name, plan, openedCases);
+  $("#confirm-scenario-import").addEventListener("click", confirmScenarioImport);
+  $("#cancel-scenario-import").addEventListener("click", cancelScenarioImport);
+  if (focusPreview) $("#file-preview-heading").focus();
+  else if (focused === "cancel-scenario-import") $("#cancel-scenario-import").focus();
+  else if (focused === "confirm-scenario-import") {
+    (plan.outcome === "ready" ? $("#confirm-scenario-import") : $("#file-preview-heading")).focus();
+  }
+  else if (/^file-case-summary-\d+$/.test(focused || "")) $(`#${focused}`)?.focus();
+}
+function exportScenarioFile() {
+  try {
+    const content = serializeScenarioFile(state.saved);
+    downloadFile(content, "application/json;charset=utf-8", "carbon-commons-saved-scenarios.json");
+    $("#scenario-file-error").textContent = "";
+    $("#scenario-file-status").textContent = `Exported ${state.saved.length} saved ${state.saved.length === 1 ? "case" : "cases"} across both labs. The current unsaved form is not included.`;
+  } catch (error) {
+    $("#scenario-file-error").textContent = error.message;
+  }
+}
+async function readScenarioFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const request = ++scenarioFileRequest;
+  pendingScenarioFile = null;
+  event.target.value = "";
+  $("#scenario-file-error").textContent = "";
+  $("#scenario-file-status").textContent = "Reading scenario file…";
+  renderScenarioFiles();
+  try {
+    if (file.size > MAX_SCENARIO_FILE_BYTES) throw new Error("This file exceeds the 32 KiB scenario-file limit.");
+    const bytes = await file.arrayBuffer();
+    if (request !== scenarioFileRequest) return;
+    if (bytes.byteLength > MAX_SCENARIO_FILE_BYTES) throw new Error("This file exceeds the 32 KiB scenario-file limit.");
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const data = parseScenarioFile(text);
+    pendingScenarioFile = { name: file.name, data };
+    $("#scenario-file-status").textContent = "File validated. Review its cases, then choose whether to add them.";
+    renderScenarioFiles(true);
+  } catch (error) {
+    if (request !== scenarioFileRequest) return;
+    pendingScenarioFile = null;
+    $("#scenario-file-status").textContent = "";
+    $("#scenario-file-error").textContent = `File was not added. ${error.message}`;
+    renderScenarioFiles();
+  }
+}
+function cancelScenarioImport() {
+  scenarioFileRequest++;
+  pendingScenarioFile = null;
+  $("#scenario-file-error").textContent = "";
+  $("#scenario-file-status").textContent = "Import canceled. Saved cases are unchanged.";
+  renderScenarioFiles();
+  $("#scenario-file-input").focus();
+}
+function confirmScenarioImport() {
+  if (!pendingScenarioFile) return;
+  try {
+    const result = workspace.importScenarios(pendingScenarioFile.data.scenarios, newScenarioId, mode);
+    renderStorageNotice();
+    if (result.outcome === "full") {
+      $("#scenario-file-status").textContent = "Saved cases changed or there is not enough room. Review the current capacity before trying again.";
+      renderSaved();
+      $("#file-preview-heading").focus();
+      return;
+    }
+    scenarioFileRequest++;
+    pendingScenarioFile = null;
+    $("#scenario-file-error").textContent = "";
+    $("#scenario-file-status").textContent = result.outcome === "duplicate"
+      ? "All of these assumptions are already saved. Existing cases were kept."
+      : `Added ${result.added} saved ${result.added === 1 ? "case" : "cases"}; skipped ${result.skipped} matching ${result.skipped === 1 ? "case" : "cases"}. ${result.persisted ? "Saved in this browser." : "Kept for this session only. Export saved cases to keep a copy."}`;
+    renderSaved();
+    $("#scenario-files-heading").focus();
+  } catch (error) {
+    $("#scenario-file-error").textContent = `Cases were not added. ${error.message}`;
+  }
+}
 function download() {
   const csv =
     mode === "business" ? businessToCSV(current) : scenarioToCSV(current);
@@ -493,12 +603,15 @@ function download() {
   toast("Scenario CSV exported with inputs and units.");
 }
 function downloadCSV(csv, kind) {
+  downloadFile(csv, "text/csv;charset=utf-8", `carbon-commons-${mode}-${kind}.csv`);
+}
+function downloadFile(content, type, filename) {
   const url = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    new Blob([content], { type }),
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = `carbon-commons-${mode}-${kind}.csv`;
+  a.download = filename;
   document.body.append(a);
   a.click();
   a.remove();
@@ -551,6 +664,8 @@ function renderContribute() {
     `<div class="contribute-intro"><section class="contribute-hero"><span class="tag">Open source · MIT licensed</span><h2>Small contributions.<br>Useful climate conversations.</h2><p>Help make the economics of a lower-carbon economy easier to explore. Bring your business knowledge, research skills, or code.</p><a class="btn btn-primary" href="${REPO}" target="_blank" rel="noreferrer">Explore the repository</a></section><section class="roadmap-card"><h2>Choose a useful starting point</h2><div class="roadmap-step"><span class="step-marker">1</span><div><h3>Reproduce a scenario</h3><p>Try a preset, change an assumption, and export the numbers. Every formula is documented and tested.</p></div></div><div class="roadmap-step"><span class="step-marker">2</span><div><h3>Improve one thing</h3><p>Validate a business case, improve accessibility, or propose a sourced extension to the model.</p></div></div><div class="roadmap-step"><span class="step-marker">3</span><div><h3>Share your evidence</h3><p>Open a focused pull request with a reproducible example, your assumptions, and relevant tests.</p></div></div></section></div><section class="achievement-section"><h2>Three ways to make this better</h2><p>The project grows through useful work at the intersection of business, economics, and the environment.</p><div class="achievement-list"><article class="achievement-card"><span class="tag">Business</span><h3>Build a sourced case study</h3><p>Document a small-business transition with transparent costs, savings, emissions boundaries, and uncertainty.</p></article><article class="achievement-card"><span class="tag">Economics</span><h3>Test what drives the result</h3><p>Explore discounting, asset life, household incidence, or sensitivity. Explain where the simple model stops.</p></article><article class="achievement-card"><span class="tag">Environment</span><h3>Make emissions inputs stronger</h3><p>Propose a versioned emissions-factor dataset with sources, geographic scope, units, and licensing.</p></article></div></section><div class="below-lab"><div class="context-note"><h3>Contribute with confidence</h3><p><a href="${REPO}/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Read the contribution guide</a>, browse <a href="${REPO}/issues" target="_blank" rel="noreferrer">open issues</a>, or ask a substantive question in <a href="${REPO}/discussions" target="_blank" rel="noreferrer">Discussions</a>.</p></div><div class="context-note"><h3>A deliberately transparent model</h3><p>Presets use hypothetical data. You can inspect <a href="${REPO}/blob/main/docs/METHODOLOGY.md" target="_blank" rel="noreferrer">the formulas and sources</a> and run the same numerical checks locally.</p></div></div>`;
 }
 function route() {
+  scenarioFileRequest++;
+  pendingScenarioFile = null;
   rememberDisclosures();
   shareRequest++;
   dismissShareFallback();

@@ -294,3 +294,331 @@ test("new workspace actions require all nine inputs and distinguish discounting 
   assert.equal(input.horizonYears, 10);
   assert.equal(input.discountRate, 0);
 });
+
+function portable(mode = "business", number = 1, name = `Imported ${mode} ${number}`) {
+  const input = { ...freshState()[mode] };
+  input[mode === "business" ? "revenue" : "carbonPrice"] = number;
+  return { mode, name, input };
+}
+
+function savedCase(mode, number, id, name = id) {
+  return { id, ...portable(mode, number, name) };
+}
+
+test("import preview deduplicates across saved and supplied cases without changing any state", () => {
+  const initial = { ...freshState(), saved: [savedCase("business", 1, "old", "Original name")] };
+  const storage = memoryStorage(JSON.stringify(initial));
+  const workspace = createWorkspace(storage);
+  const before = structuredClone(workspace.state);
+  const supplied = [portable("business", 1, "New duplicate name"), portable("business", 2, "First new name"),
+    portable("business", 2, "Later duplicate name"), portable("policy", 75)];
+  const inputBefore = structuredClone(supplied);
+  const expected = { outcome: "ready", added: 2, skipped: 2,
+    counts: { business: 2, policy: 1 }, capacity: { business: 2, policy: 3 } };
+  const preview = workspace.previewScenarioImport(supplied);
+  assert.deepEqual(preview, expected);
+  assert.deepEqual(workspace.state, before);
+  assert.deepEqual(supplied, inputBefore);
+  assert.equal(workspace.warning, "");
+  assert.equal(workspace.requiresRecovery, false);
+  assert.equal(storage.writes, 0);
+  let ids = 0;
+  const result = workspace.importScenarios(supplied, () => `copy-${++ids}`, "business");
+  assert.deepEqual(result, { ...expected, persisted: true });
+  assert.equal(ids, 2);
+  assert.equal(storage.writes, 1);
+  assert.deepEqual(workspace.state.saved.map(({ id, name }) => ({ id, name })), [
+    { id: "old", name: "Original name" }, { id: "copy-1", name: "First new name" },
+    { id: "copy-2", name: "Imported policy 75" },
+  ]);
+  supplied[1].input.revenue = 999;
+  supplied[1].name = "caller mutation";
+  preview.counts.business = 100;
+  assert.equal(workspace.state.saved[1].input.revenue, 2);
+  assert.equal(workspace.state.saved[1].name, "First new name");
+});
+
+test("repeated imports account for every duplicate, preserve original names and never write or allocate IDs", () => {
+  const storage = memoryStorage(JSON.stringify(freshState()));
+  const workspace = createWorkspace(storage);
+  const supplied = [portable("business", 1, "First"), portable("business", 1, "Duplicate"), portable("policy", 25)];
+  let ids = 0;
+  workspace.importScenarios(supplied, () => `new-${++ids}`, "policy");
+  const raw = storage.raw;
+  const result = workspace.importScenarios(supplied, () => { throw Error("No IDs for duplicates"); }, "policy");
+  assert.deepEqual(result, { outcome: "duplicate", added: 0, skipped: 3,
+    counts: { business: 1, policy: 1 }, capacity: { business: 2, policy: 2 }, persisted: true });
+  assert.equal(storage.raw, raw);
+  assert.equal(storage.writes, 1);
+  assert.equal(workspace.state.saved[0].name, "First");
+  assert.equal(ids, 2);
+});
+
+test("numeric identity ignores names and normalizes negative zero but keeps a tiny distinct assumption", () => {
+  const initial = { ...freshState(), saved: [savedCase("business", 0, "zero")] };
+  const workspace = createWorkspace(memoryStorage(JSON.stringify(initial)));
+  const plan = workspace.previewScenarioImport([
+    portable("business", -0, "negative zero"), portable("business", Number.MIN_VALUE, "tiny"),
+  ]);
+  assert.equal(plan.added, 1);
+  assert.equal(plan.skipped, 1);
+  let id = 0;
+  workspace.importScenarios([portable("business", Number.MIN_VALUE)], () => `tiny-${++id}`, "business");
+  assert.equal(workspace.state.saved[1].input.revenue, Number.MIN_VALUE);
+});
+
+test("import identity uses every numeric assumption and ignores input property order", () => {
+  for (const mode of ["business", "policy"]) {
+    const initial = freshState();
+    initial.saved = [{ id: "baseline", mode, name: "Existing", input: { ...initial[mode] } }];
+    const workspace = createWorkspace(memoryStorage(JSON.stringify(initial)));
+    for (const key of Object.keys(initial[mode])) {
+      const changed = { mode, name: "One changed input", input: { ...initial[mode], [key]: initial[mode][key] + 1 } };
+      const plan = workspace.previewScenarioImport([changed]);
+      assert.equal(plan.added, 1, `${mode}.${key} must distinguish a case`);
+      assert.equal(plan.skipped, 0);
+    }
+    const reversed = Object.fromEntries(Object.entries(initial[mode]).reverse());
+    const duplicate = workspace.previewScenarioImport([{ mode, name: "Renamed", input: reversed }]);
+    assert.equal(duplicate.outcome, "duplicate");
+    assert.equal(duplicate.skipped, 1);
+  }
+});
+
+test("mixed-lab capacity failure is atomic and reports proposed counts even when the other lab has room", () => {
+  const initial = { ...freshState(), saved: [1, 2, 3].map((value) => savedCase("business", value, `old-${value}`)) };
+  const raw = JSON.stringify(initial);
+  const storage = memoryStorage(raw);
+  const workspace = createWorkspace(storage);
+  const before = structuredClone(workspace.state);
+  const supplied = [portable("business", 4), portable("policy", 50), portable("business", 1)];
+  const expected = { outcome: "full", added: 2, skipped: 1,
+    counts: { business: 4, policy: 1 }, capacity: { business: 0, policy: 3 } };
+  assert.deepEqual(workspace.previewScenarioImport(supplied), expected);
+  assert.deepEqual(workspace.importScenarios(supplied, () => { throw Error("No IDs when full"); }, "business"),
+    { ...expected, persisted: true });
+  assert.deepEqual(workspace.state, before);
+  assert.equal(storage.raw, raw);
+  assert.equal(storage.writes, 0);
+});
+
+test("an empty workspace can import all six cases in one write with fresh IDs", () => {
+  const storage = memoryStorage(JSON.stringify(freshState()));
+  const workspace = createWorkspace(storage);
+  const supplied = [1, 2, 3].flatMap((value) => [portable("business", value), portable("policy", value)]);
+  let id = 0;
+  assert.deepEqual(workspace.importScenarios(supplied, () => `fresh-${++id}`, "business"), {
+    outcome: "ready", added: 6, skipped: 0, counts: { business: 3, policy: 3 },
+    capacity: { business: 3, policy: 3 }, persisted: true,
+  });
+  assert.equal(storage.writes, 1);
+  const persisted = JSON.parse(storage.raw);
+  assert.equal(persisted.version, 1);
+  assert.deepEqual(persisted.saved.map((item) => item.id), ["fresh-1", "fresh-2", "fresh-3", "fresh-4", "fresh-5", "fresh-6"]);
+  assert.deepEqual(persisted.business, freshState().business);
+  assert.deepEqual(persisted.policy, freshState().policy);
+});
+
+test("preview uses remote saved data without adopting remote forms, cards or recovery state", () => {
+  const storage = memoryStorage(JSON.stringify(freshState()));
+  const workspace = createWorkspace(storage);
+  const before = structuredClone(workspace.state);
+  const remote = { ...freshState(), saved: [savedCase("policy", 10, "remote")] };
+  remote.business.revenue = 900000;
+  remote.policy.carbonPrice = 175;
+  storage.replaceExternally(JSON.stringify(remote));
+  assert.deepEqual(workspace.previewScenarioImport([portable("business", 1)]), {
+    outcome: "ready", added: 1, skipped: 0, counts: { business: 1, policy: 1 },
+    capacity: { business: 3, policy: 2 },
+  });
+  assert.deepEqual(workspace.state, before);
+  assert.equal(storage.writes, 0);
+  storage.replaceExternally("unreadable since preview");
+  const warning = workspace.warning;
+  workspace.previewScenarioImport([portable("business", 1)]);
+  assert.deepEqual(workspace.state, before);
+  assert.equal(workspace.warning, warning);
+  assert.equal(workspace.requiresRecovery, false);
+  assert.equal(storage.raw, "unreadable since preview");
+});
+
+test("import preserves BOTH visible working inputs but persists the freshest remote working inputs", () => {
+  for (const activeMode of ["business", "policy", "contribute"]) {
+    const storage = memoryStorage(JSON.stringify(freshState()));
+    const workspace = createWorkspace(storage);
+    const localBusiness = workspace.state.business;
+    const localPolicy = workspace.state.policy;
+    const remote = { ...freshState(), saved: [savedCase("business", 1234, "remote-card")] };
+    remote.business.revenue = 700000;
+    remote.business.discountRate = 8.5;
+    remote.policy.carbonPrice = 175;
+    storage.replaceExternally(JSON.stringify(remote));
+    const result = workspace.importScenarios([portable("policy", 90)], () => "fresh-copy", activeMode);
+    assert.equal(result.persisted, true);
+    assert.equal(workspace.state.business, localBusiness);
+    assert.equal(workspace.state.policy, localPolicy);
+    assert.deepEqual(workspace.state.business, freshState().business);
+    assert.deepEqual(workspace.state.policy, freshState().policy);
+    const persisted = JSON.parse(storage.raw);
+    assert.deepEqual(persisted.business, remote.business);
+    assert.deepEqual(persisted.policy, remote.policy);
+    assert.deepEqual(persisted.saved.map((item) => item.id), ["remote-card", "fresh-copy"]);
+    assert.equal(storage.writes, 1);
+  }
+});
+
+test("confirmation replans a capacity race and cannot partially import the other lab", () => {
+  const initial = { ...freshState(), saved: [savedCase("business", 1, "first")] };
+  const storage = memoryStorage(JSON.stringify(initial));
+  const workspace = createWorkspace(storage);
+  const supplied = [portable("business", 4), portable("policy", 50)];
+  assert.equal(workspace.previewScenarioImport(supplied).outcome, "ready");
+  const remote = { ...initial, saved: [...initial.saved, savedCase("business", 2, "second"), savedCase("business", 3, "third")] };
+  storage.replaceExternally(JSON.stringify(remote));
+  const before = storage.raw;
+  const result = workspace.importScenarios(supplied, () => { throw Error("No IDs on capacity failure"); }, "business");
+  assert.deepEqual(result, { outcome: "full", added: 2, skipped: 0,
+    counts: { business: 4, policy: 1 }, capacity: { business: 0, policy: 3 }, persisted: true });
+  assert.deepEqual(workspace.state.saved, remote.saved);
+  assert.equal(storage.raw, before);
+  assert.equal(storage.writes, 0);
+  assert.deepEqual(workspace.state.policy, initial.policy);
+});
+
+test("confirmation skips a newly remote duplicate and can proceed after remotely freed capacity", () => {
+  const storage = memoryStorage(JSON.stringify(freshState()));
+  const workspace = createWorkspace(storage);
+  const supplied = [portable("business", 10, "File name")];
+  assert.equal(workspace.previewScenarioImport(supplied).outcome, "ready");
+  const remote = { ...freshState(), saved: [savedCase("business", 10, "remote", "Remote name")] };
+  storage.replaceExternally(JSON.stringify(remote));
+  const result = workspace.importScenarios(supplied, () => { throw Error("No duplicate ID"); }, "business");
+  assert.equal(result.outcome, "duplicate");
+  assert.equal(result.skipped, 1);
+  assert.equal(workspace.state.saved[0].name, "Remote name");
+  assert.equal(storage.writes, 0);
+  remote.saved = [1, 2, 3].map((number) => savedCase("business", number, `full-${number}`));
+  storage.replaceExternally(JSON.stringify(remote));
+  assert.equal(workspace.previewScenarioImport(supplied).outcome, "full");
+  remote.saved.pop();
+  storage.replaceExternally(JSON.stringify(remote));
+  assert.equal(workspace.importScenarios(supplied, () => "after-removal", "business").outcome, "ready");
+  assert.deepEqual(workspace.state.saved.map((item) => item.id), ["full-1", "full-2", "after-removal"]);
+});
+
+test("invalid records and failed or colliding ID generation leave the whole saved batch unchanged", () => {
+  const initial = { ...freshState(), saved: [savedCase("business", 1, "old")] };
+  const storage = memoryStorage(JSON.stringify(initial));
+  const workspace = createWorkspace(storage);
+  const before = structuredClone(workspace.state);
+  const supplied = [portable("business", 2), portable("policy", 25)];
+  const badRecords = [portable("policy", 30), { ...portable("business", 2), input: { revenue: 2 } }];
+  assert.throws(() => workspace.previewScenarioImport(badRecords));
+  assert.throws(() => workspace.importScenarios(badRecords, () => "unused", "business"));
+  assert.throws(() => workspace.importScenarios(supplied, null, "business"));
+  for (const badId of [undefined, null, 4, "", " \n", "x".repeat(81), "\uD800", "old", "new-first"]) {
+    let calls = 0;
+    assert.throws(() => workspace.importScenarios(supplied, () => ++calls === 1 ? "new-first" : badId, "business"));
+    assert.equal(calls, 2);
+    assert.deepEqual(workspace.state, before);
+    assert.equal(storage.writes, 0);
+  }
+  let calls = 0;
+  assert.throws(() => workspace.importScenarios(supplied, () => {
+    if (++calls === 2) throw Error("Factory unavailable");
+    return "first-but-not-committed";
+  }, "business"), /Factory unavailable/);
+  assert.deepEqual(workspace.state, before);
+  assert.equal(storage.raw, JSON.stringify(initial));
+  assert.equal(storage.writes, 0);
+});
+
+test("ID collisions use fresh remote records and fail before adopting a partial saved list", () => {
+  const storage = memoryStorage(JSON.stringify(freshState()));
+  const workspace = createWorkspace(storage);
+  const before = structuredClone(workspace.state);
+  const remote = { ...freshState(), saved: [savedCase("business", 1, "collision")] };
+  storage.replaceExternally(JSON.stringify(remote));
+  assert.throws(() => workspace.importScenarios([portable("policy", 25)], () => "collision", "business"), /Duplicate/);
+  assert.deepEqual(workspace.state, before);
+  assert.equal(storage.raw, JSON.stringify(remote));
+  assert.equal(storage.writes, 0);
+});
+
+test("unreadable storage is never replaced while complete imports remain available in memory", () => {
+  const raw = "{broken browser state";
+  const storage = memoryStorage(raw);
+  const workspace = createWorkspace(storage);
+  workspace.updateScenario("business", { ...workspace.state.business, revenue: 4567 });
+  workspace.updateScenario("policy", { ...workspace.state.policy, carbonPrice: 155 });
+  const working = { business: { ...workspace.state.business }, policy: { ...workspace.state.policy } };
+  const supplied = [portable("business", 1), portable("policy", 25)];
+  let id = 0;
+  const result = workspace.importScenarios(supplied, () => `memory-${++id}`, "business");
+  assert.equal(result.outcome, "ready");
+  assert.equal(result.persisted, false);
+  assert.equal(workspace.state.saved.length, 2);
+  assert.deepEqual(workspace.state.business, working.business);
+  assert.deepEqual(workspace.state.policy, working.policy);
+  assert.equal(storage.raw, raw);
+  assert.equal(storage.writes, 0);
+  assert.equal(workspace.requiresRecovery, true);
+  assert.ok(workspace.warning);
+  const repeat = workspace.importScenarios(supplied, () => { throw Error("No duplicate IDs"); }, "policy");
+  assert.equal(repeat.outcome, "duplicate");
+  assert.equal(repeat.persisted, false);
+});
+
+test("corruption or a read error after preview is detected only on confirmation and preserves data", () => {
+  for (const unreadable of ["corrupt", "throws"]) {
+    const backing = memoryStorage(JSON.stringify(freshState()));
+    let fail = false;
+    let writes = 0;
+    const storage = {
+      getItem(key) { if (fail && unreadable === "throws") throw Error("Read blocked"); return backing.getItem(key); },
+      setItem(key, value) { writes++; backing.setItem(key, value); },
+    };
+    const workspace = createWorkspace(storage);
+    assert.equal(workspace.previewScenarioImport([portable()]).outcome, "ready");
+    fail = true;
+    if (unreadable === "corrupt") backing.replaceExternally("malformed external state");
+    const raw = backing.raw;
+    const before = structuredClone(workspace.state);
+    assert.equal(workspace.previewScenarioImport([portable()]).outcome, "ready");
+    assert.deepEqual(workspace.state, before);
+    assert.equal(workspace.requiresRecovery, false);
+    const result = workspace.importScenarios([portable()], () => "memory-only", "business");
+    assert.equal(result.persisted, false);
+    assert.equal(workspace.requiresRecovery, true);
+    assert.ok(workspace.warning);
+    assert.equal(workspace.state.saved[0].id, "memory-only");
+    assert.equal(backing.raw, raw);
+    assert.equal(writes, 0);
+  }
+});
+
+test("failed writes preserve the complete imported session and subsequent local work until recovery", () => {
+  let raw = JSON.stringify(freshState());
+  let blocked = true;
+  let attempts = 0;
+  const storage = {
+    getItem: () => raw,
+    setItem(key, value) { attempts++; if (blocked) throw Error("Quota"); raw = value; },
+  };
+  const workspace = createWorkspace(storage);
+  let id = 0;
+  const first = workspace.importScenarios([portable("business", 1), portable("policy", 10)], () => `local-${++id}`, "business");
+  assert.equal(first.persisted, false);
+  assert.equal(workspace.requiresRecovery, true);
+  assert.match(workspace.warning, /still available in this session/);
+  assert.equal(workspace.state.saved.length, 2);
+  assert.equal(JSON.parse(raw).saved.length, 0);
+  workspace.importScenarios([portable("business", 2), portable("policy", 20)], () => `local-${++id}`, "policy");
+  workspace.refresh("business");
+  assert.equal(workspace.state.saved.length, 4);
+  assert.equal(attempts, 1);
+  blocked = false;
+  assert.equal(workspace.replaceBrowserData(), true);
+  assert.deepEqual(JSON.parse(raw).saved.map((item) => item.id), ["local-1", "local-2", "local-3", "local-4"]);
+  assert.equal(workspace.requiresRecovery, false);
+});
