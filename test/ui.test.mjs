@@ -62,10 +62,20 @@ async function appHarness(
             nodes.delete("#comparison-reference");
             nodes.delete("#download-comparison");
           }
+          if (selector === "#scenario-file-preview" || selector === "#app") {
+            for (const id of ["confirm-scenario-import", "cancel-scenario-import", "file-preview-heading"]) {
+              const old = nodes.get(`#${id}`);
+              if (old && document.activeElement === old) document.activeElement = document.body;
+              nodes.delete(`#${id}`);
+            }
+            if (value.includes('id="confirm-scenario-import"'))
+              node("#confirm-scenario-import").disabled = value.includes('id="confirm-scenario-import" disabled');
+          }
           if (selector === "#result-content" || selector === "#app") {
             nodes.delete("#download-sensitivity");
           }
         },
+        id: selector.startsWith("#") ? selector.slice(1) : "",
         textContent: "",
         dataset: {},
         hidden: false,
@@ -93,6 +103,8 @@ async function appHarness(
     return nodes.get(selector);
   }
   const query = (selector) => {
+    if (["#confirm-scenario-import", "#cancel-scenario-import", "#file-preview-heading"].includes(selector) &&
+        !node("#scenario-file-preview").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     if (selector === "#recover-storage" &&
         !node("#storage-notice").innerHTML.includes('id="recover-storage"')) return null;
     if (selector === "#download-sensitivity" &&
@@ -261,6 +273,14 @@ async function appHarness(
     click(selector) {
       return node(selector).listeners.get("click")();
     },
+    chooseFile(file) {
+      const target = node("#scenario-file-input");
+      target.files = file ? [file] : [];
+      return target.listeners.get("change")({ target });
+    },
+    storageEvent() {
+      events.get("storage")({ key: STORAGE_KEY, storageArea: storage });
+    },
     navigate(hash) {
       location.hash = hash;
       events.get("hashchange")();
@@ -272,6 +292,201 @@ async function appHarness(
     restore,
   };
 }
+
+function scenarioFile(records, name = "cases.json") {
+  const bytes = new TextEncoder().encode(JSON.stringify({ format: "carbon-commons-scenarios", schemaVersion: 1,
+    appVersion: "1.6.0", scenarios: records }));
+  return { name, size: bytes.byteLength, arrayBuffer: async () => bytes.buffer };
+}
+function portable(mode, name, input) { return { mode, name, input }; }
+
+test("saved-file export includes both labs and exact assumptions while the current draft is invalid", async () => {
+  const initial = freshState();
+  initial.saved = [
+    { id: "business-id", ...portable("business", "Plant café", { ...initial.business, carbonPrice: 60.25, annualTonnes: 0.0000001 }) },
+    { id: "policy-id", ...portable("policy", "Households", { ...initial.policy, response: 12.3456789012345 }) },
+  ];
+  const app = await appHarness(JSON.stringify(initial));
+  try {
+    app.input("investment", "");
+    assert.equal(app.node("#download").disabled, true);
+    assert.equal(app.node("#export-scenario-file").disabled, false);
+    const before = app.raw;
+    app.click("#export-scenario-file");
+    assert.equal(app.downloads.at(-1).name, "carbon-commons-saved-scenarios.json");
+    const response = await fetch(app.downloads.at(-1).url);
+    assert.match(response.headers.get("content-type"), /application\/json/);
+    const data = await response.json();
+    assert.deepEqual(data.scenarios, initial.saved.map(({ id, ...record }) => record));
+    assert.equal(data.appVersion, "1.6.0");
+    assert.equal(app.raw, before);
+    assert.equal(app.writes.length, 0);
+  } finally { app.restore(); }
+});
+
+test("file selection only previews; explicit confirmation adds copies and preserves an invalid draft", async () => {
+  const initial = freshState();
+  const records = [portable("business", "New plant", { ...initial.business, annualSavings: 18000 }),
+    portable("policy", "New households", { ...initial.policy, rebateShare: 100 })];
+  const app = await appHarness(JSON.stringify(initial));
+  try {
+    app.input("investment", "");
+    const lastResult = app.node("#result-content").innerHTML;
+    await app.chooseFile(scenarioFile(records, 'cases<img>.json'));
+    assert.equal(app.writes.length, 0);
+    assert.deepEqual(JSON.parse(app.raw), initial);
+    assert.match(app.node("#scenario-file-preview").innerHTML, /cases&lt;img&gt;\.json/);
+    assert.equal(document.activeElement, app.node("#file-preview-heading"));
+    assert.equal(app.node("#confirm-scenario-import").disabled, false);
+    app.click("#confirm-scenario-import");
+    const stored = JSON.parse(app.raw);
+    assert.deepEqual(stored.business, initial.business);
+    assert.deepEqual(stored.policy, initial.policy);
+    assert.deepEqual(stored.saved.map(({ id, ...record }) => record), records);
+    assert.equal(new Set(stored.saved.map(r => r.id)).size, 2);
+    assert.equal(app.node("#investment").value, "");
+    assert.equal(app.node("#result-content").innerHTML, lastResult);
+    assert.equal(app.node("#download").disabled, true);
+    assert.match(app.node("#scenario-file-status").textContent, /Added 2 saved cases/);
+    assert.equal(document.activeElement, app.node("#scenario-files-heading"));
+    assert.equal(app.node("#scenario-file-preview").innerHTML, "");
+  } finally { app.restore(); }
+});
+
+test("canceling a validated file changes no saved cases and returns keyboard focus", async () => {
+  const initial = freshState();
+  const app = await appHarness(JSON.stringify(initial));
+  try {
+    await app.chooseFile(scenarioFile([portable("business", "Plant", initial.business)]));
+    app.click("#cancel-scenario-import");
+    assert.equal(app.writes.length, 0);
+    assert.deepEqual(JSON.parse(app.raw), initial);
+    assert.equal(app.node("#scenario-file-preview").innerHTML, "");
+    assert.equal(document.activeElement, app.node("#scenario-file-input"));
+    assert.match(app.node("#scenario-file-status").textContent, /Import canceled/);
+  } finally { app.restore(); }
+});
+
+test("duplicate and full file plans are not confirmable and never partly add cases", async () => {
+  const initial = freshState();
+  initial.saved = [1, 2, 3].map(n => ({ id: `existing-${n}`, ...portable("business", `Plant ${n}`, { ...initial.business, annualSavings: n * 1000 }) }));
+  const app = await appHarness(JSON.stringify(initial));
+  try {
+    await app.chooseFile(scenarioFile([portable("business", "Different name", initial.saved[0].input)]));
+    assert.equal(app.node("#confirm-scenario-import").disabled, true);
+    assert.match(app.node("#scenario-file-preview").innerHTML, /already in your saved library/);
+    app.click("#confirm-scenario-import");
+    assert.equal(app.writes.length, 0);
+    await app.chooseFile(scenarioFile([portable("business", "Fourth", initial.business), portable("policy", "Policy", initial.policy)]));
+    assert.equal(app.node("#confirm-scenario-import").disabled, true);
+    app.click("#confirm-scenario-import");
+    assert.equal(app.writes.length, 0);
+    assert.deepEqual(JSON.parse(app.raw), initial);
+    assert.match(app.node("#scenario-file-preview").innerHTML, /no partial import/);
+  } finally { app.restore(); }
+});
+
+test("confirmation replans against another tab's new saved cases and keeps both working inputs", async () => {
+  const initial = freshState();
+  const app = await appHarness(JSON.stringify(initial));
+  try {
+    const incoming = portable("business", "Imported", { ...initial.business, annualSavings: 21000 });
+    await app.chooseFile(scenarioFile([incoming]));
+    const remote = freshState();
+    remote.business.revenue = 700000;
+    remote.policy.rebateShare = 100;
+    remote.saved = [1, 2, 3].map(n => ({ id: `remote-${n}`, ...portable("business", `Remote ${n}`, { ...initial.business, annualSavings: n * 1000 }) }));
+    app.storage.setItem(STORAGE_KEY, JSON.stringify(remote));
+    const before = app.raw, writes = app.writes.length;
+    app.click("#confirm-scenario-import");
+    assert.equal(app.raw, before);
+    assert.equal(app.writes.length, writes);
+    assert.match(app.node("#scenario-file-preview").innerHTML, /Free slots: 0 business/);
+    assert.equal(document.activeElement, app.node("#file-preview-heading"));
+    assert.equal(app.node("#revenue").value, String(initial.business.revenue));
+  } finally { app.restore(); }
+});
+
+test("a storage event updates import capacity without losing confirm-button focus", async () => {
+  const initial = freshState();
+  const app = await appHarness(JSON.stringify(initial));
+  try {
+    await app.chooseFile(scenarioFile([portable("business", "Imported", initial.business)]));
+    app.node("#confirm-scenario-import").focus();
+    const remote = freshState();
+    remote.saved = [{ id: "remote", ...portable("policy", "Remote", initial.policy) }];
+    app.storage.setItem(STORAGE_KEY, JSON.stringify(remote));
+    app.storageEvent();
+    assert.equal(document.activeElement, app.node("#confirm-scenario-import"));
+    assert.match(app.node("#scenario-file-preview").innerHTML, /After adding: 1 business and 1 policy cases/);
+    app.click("#confirm-scenario-import");
+    assert.equal(JSON.parse(app.raw).saved.length, 2);
+  } finally { app.restore(); }
+});
+
+test("a rejected file, oversized bytes or failed UTF8 decode never changes storage", async () => {
+  const app = await appHarness();
+  try {
+    const before = app.raw;
+    let read = false;
+    await app.chooseFile({ name: "oversized.json", size: 32769, async arrayBuffer() { read = true; return new ArrayBuffer(0); } });
+    assert.equal(read, false);
+    assert.match(app.node("#scenario-file-error").textContent, /32 KiB/);
+    for (const bytes of [new TextEncoder().encode("{bad json"), new Uint8Array([255]),
+      new TextEncoder().encode('{"format":"carbon-commons-scenarios","schemaVersion":99}')]) {
+      await app.chooseFile({ name: "invalid.json", size: bytes.byteLength, arrayBuffer: async () => bytes.buffer });
+      assert.match(app.node("#scenario-file-error").textContent, /^File was not added\./);
+      assert.equal(app.node("#scenario-file-preview").innerHTML, "");
+    }
+    assert.equal(app.raw, before);
+    assert.equal(app.writes.length, 0);
+  } finally { app.restore(); }
+});
+
+test("a newer file selection or route change cancels stale asynchronous file reads", async () => {
+  const initial = freshState();
+  const first = scenarioFile([portable("business", "Old file", initial.business)]);
+  const second = scenarioFile([portable("business", "Latest file", { ...initial.business, annualSavings: 18000 })]);
+  const app = await appHarness();
+  try {
+    let resolve;
+    const reading = app.chooseFile({ ...first, arrayBuffer: () => new Promise(done => { resolve = done; }) });
+    await app.chooseFile(second);
+    resolve(await first.arrayBuffer());
+    await reading;
+    assert.match(app.node("#scenario-file-preview").innerHTML, /Latest file/);
+    assert.doesNotMatch(app.node("#scenario-file-preview").innerHTML, /Old file/);
+    const later = app.chooseFile({ ...first, arrayBuffer: () => new Promise(done => { resolve = done; }) });
+    app.navigate("#policy");
+    const status = app.node("#scenario-file-status").textContent;
+    resolve(await first.arrayBuffer());
+    await later;
+    assert.equal(app.node("#scenario-file-preview").innerHTML, "");
+    assert.equal(app.node("#scenario-file-status").textContent, status);
+    assert.equal(app.writes.length, 0);
+  } finally { app.restore(); }
+});
+
+test("import during unreadable or unwritable storage remains exportable in memory", async () => {
+  for (const damaged of [true, false]) {
+    const initial = freshState();
+    const original = damaged ? "unreadable original storage" : JSON.stringify(initial);
+    const app = await appHarness(original);
+    try {
+      if (!damaged) app.storage.setItem = () => { throw new Error("Storage unavailable"); };
+      const record = portable("policy", "Recovered case", { ...initial.policy, rebateShare: 100 });
+      await app.chooseFile(scenarioFile([record]));
+      app.click("#confirm-scenario-import");
+      assert.equal(app.raw, original);
+      assert.match(app.node("#scenario-file-status").textContent, /session only/);
+      assert.match(app.node("#storage-notice").innerHTML, /Automatic saving is paused/);
+      app.click("#export-scenario-file");
+      const exported = await (await fetch(app.downloads.at(-1).url)).json();
+      assert.deepEqual(exported.scenarios, [record]);
+      assert.equal(app.raw, original);
+    } finally { app.restore(); }
+  }
+});
 
 test("sensitivity exports current valid assumptions and remains blocked through invalid drafts", async () => {
   const app = await appHarness();

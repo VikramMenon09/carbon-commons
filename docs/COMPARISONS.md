@@ -11,6 +11,8 @@ Carbon Commons compares hypothetical cases within the business lab or within the
 
 The comparison uses saved cases only. An unsaved or invalid current form does not change it. The ordinary **Export CSV** button still exports the current valid single scenario. Saved comparisons remain exportable while browser saving is paused; these cases can be kept in memory for the session without replacing damaged stored data.
 
+Use **Back up or import saved cases** to move those saved assumptions between browsers in a [scenario JSON file](SCENARIO_FILES.md). It exports both labs' saved cases and reviews imports before adding copies; a comparison CSV is a report and cannot be imported. Comparison reference choices remain local view preferences and are not part of the file.
+
 Choosing a reference does not change or save assumptions. The choice stays in this tab while switching labs. Reloading selects the first saved case again. Removing the reference selects the first remaining case; with fewer than two cases the tables disappear until another case is saved. Both tables can be reached with the keyboard and scrolled horizontally on a narrow screen. The assumption table starts collapsed and opens with **Compare every assumption**. Its open/closed choice stays in this tab through edits, reference changes and lab switches.
 
 ## Read the differences

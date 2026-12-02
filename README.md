@@ -12,6 +12,7 @@ Carbon Commons is a zero-dependency interactive lab for exploring carbon costs, 
 - **Explore carbon prices:** hold the other business assumptions fixed and compare six illustrative prices plus your exact current price. Export the inputs, outcomes and full annual ledger for every trial. See the [price sensitivity guide](docs/SENSITIVITY.md).
 - **Policy lab:** vary a carbon price, revenue recycling, assumed emissions response, and household size. Compare direct charges and equal rebates across five synthetic income groups.
 - **Compare scenarios:** save three business and three policy cases in browser-local storage. With two or more cases, compare every assumption and the main modeled outcomes side by side, choose a reference for the differences, and export the whole comparison to one CSV. Reload individual cases or copy reproducible links. See the [comparison guide](docs/COMPARISONS.md).
+- **Move saved cases between browsers:** export both labs' saved assumptions to JSON, review an imported file, and add valid cases as copies. Matching cases are skipped and insufficient space stops the entire addition. See the [scenario-file guide](docs/SCENARIO_FILES.md).
 
 All presets are hypothetical, in illustrative USD. The models are **not calibrated forecasts, accounting statements, or investment appraisals**. Read the [methodology](docs/METHODOLOGY.md) for every equation, omission, and primary source.
 
@@ -45,9 +46,10 @@ Tests exercise independently calculated examples, conservation of policy revenue
 | `dist/model.js`                                     | Household carbon-charge and rebate accounting                 |
 | `dist/state.js`                                     | Validation of stored records and shareable scenarios          |
 | `dist/workspace.js`                                 | Working scenarios, safe recovery, and browser-storage updates |
+| `dist/scenario-file.js`, `dist/scenario-file-view.js` | Bounded saved-case files, explicit import previews and portable input snapshots |
 | `dist/comparison.js`, `dist/comparison-view.js`       | Recomputed saved-case comparisons, CSV evidence, and accessible tables |
 | `dist/form.js`, `dist/format.js`                    | Draft input validation and consistent numerical presentation  |
-| `dist/version.js`                                   | Calculation release identifier included in CSV exports        |
+| `dist/version.js`                                   | App release identifier included in CSV and saved-case JSON exports |
 | `test/`                                             | Node's built-in test suite                                    |
 | `docs/METHODOLOGY.md`                               | Formulas, units, examples, and limits                         |
 | `scripts/serve.mjs`                                 | Local static preview                                          |
@@ -58,7 +60,7 @@ Static hosting serves the `dist/` directory. All asset paths are relative, so th
 
 ## Data and privacy
 
-The app sends no scenario data to a backend and requires no account. Saved scenarios stay in the current browser. A copied scenario URL includes its input values; share it only when you intend those inputs to be visible. CSVs include the numerical assumptions. Browser storage can be cleared or unavailable, so use exports for durable copies. If stored data is unreadable or partly invalid, the app keeps valid records in memory and pauses automatic saving. It preserves the original stored value until you explicitly choose to replace browser data with the current session. Unrelated changes from another tab are merged before ordinary writes; simultaneous changes to the same scenario can still replace one another.
+The app sends no scenario data to a backend and requires no account. Saved scenarios stay in the current browser. A copied scenario URL includes its input values; share it only when you intend those inputs to be visible. CSVs include numerical assumptions and outputs; saved-case JSON files preserve names and inputs for reimport. Browser storage can be cleared or unavailable, so use exports for durable copies. File imports are processed in the browser and never automatically replace existing cases or the current form. If stored data is unreadable or partly invalid, the app keeps valid records in memory and pauses automatic saving. It preserves the original stored value until you explicitly choose to replace browser data with the current session. Unrelated changes from another tab are merged before ordinary writes; simultaneous changes to the same scenario can still replace one another.
 
 The existing typefaces are served locally with the app under their upstream SIL Open Font Licenses; source URLs, hashes and licenses are in `dist/fonts/`. System fonts remain available as fallbacks. No external font requests, analytics, or tracking scripts are included.
 
