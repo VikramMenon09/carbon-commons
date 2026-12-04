@@ -1,5 +1,17 @@
 # Verification record
 
+## Investment break-even price, version 1.7.0
+
+Checked on 3 December 2026. The business sensitivity panel now reports a bounded, approximate break-even carbon price or an explicit already-covered, no-response, out-of-range or undefined result. The existing business and investment engines, input schema, persistence and fixed price trials are unchanged.
+
+A real implementation worker owned the pure analysis and tests, then independently reviewed the lead's UI, CSV and documentation integration. The authenticated Claude CLI (`claude-opus-5-5`, tools disabled, no session persistence) reviewed the full initial source/test/documentation snapshots and diff. Its static review approved the change with three low-priority suggestions: independent undefined-evidence objects, an unambiguous zero-price CSV label and neutral out-of-range wording. All three were addressed and included in a bounded final follow-up. Full CSS and HTML context were supplied for that follow-up; Claude did not run tests or inspect browser screenshots.
+
+Executed checks include the complete 227-test Node suite, syntax and whitespace validation, and 216 independent 100-digit Decimal scenarios covering 648 endpoint/current-price NPVs and 52 interior thresholds. Across those same scenarios, previous business results, standalone business CSV and existing sampled sensitivity results/CSV sections match the previous release, apart from the release label. Eighteen protected model, controller, storage, export, workflow and server files retain their original bytes.
+
+An isolated installed Chrome 158 session exercised the normal served app: all five break-even outcomes, downloaded CSV evidence, off-grid and tiny prices, invalid draft preservation and blocked export, repair, keyboard disclosure/table scrolling, saved cases, shared links, both labs and existing exports. Desktop, 375px and 320px layouts have no page overflow or application console errors; the lead inspected screenshots. The native browser helper could not start, so this pass used the existing Playwright Core installation with actual Chrome. This is not a Firefox, Safari or screen-reader certification.
+
+The [break-even guide](BREAK_EVEN.md) documents equations, independently worked examples, source scope, supported range and finite-precision limits. An adjacent numerical sign change is not a proven exact mathematical root or global minimum. Exact-head CI and the deployed public revision are checked separately at publication, with their actual URLs and source hashes retained in the local verification receipt.
+
 ## 1.5.0 carbon-price sensitivity — 1 December 2026
 
 A worker implemented the pure sensitivity calculation and CSV export, then independently reviewed the lead's controller, interface and documentation integration. The six illustrative prices plus the exact current price reuse the existing business and investment engines. Eleven model, state, formatting and entry-point files remain byte-identical to 1.4.0; saved and shared assumptions retain their existing schema.

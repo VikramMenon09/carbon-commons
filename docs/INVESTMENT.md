@@ -28,6 +28,8 @@ For an independently worked example, set carbon price to zero, annual savings to
 
 The main summary shows net present value and its timing assumptions. The supporting detail includes present value of benefits and undiscounted net cash flow. The solid chart line is cumulative present value; the dashed line is cumulative undiscounted cash flow. Open **Review cash flow by year** to see the two supporting totals, chart and table, including year zero and every selected year. This detail starts closed; its scroll region and chart can receive keyboard focus on narrow screens. The primary NPV and chosen period/rate remain visible.
 
+Open **Explore carbon prices** to see a [bounded break-even estimate](BREAK_EVEN.md) for these same timing assumptions. It asks what constant price would cover the upfront investment, while holding all other inputs fixed.
+
 Both timing inputs travel with saved cases and scenario links. Complete older seven-input business records and links open at five years and 0% when neither timing input is present. Reading does not replace browser data. Reload older open tabs before using them to replace browser data: a tab running 1.2.0 does not understand the timing fields and its explicit replacement action would discard them. An incomplete or invalid new record remains invalid; valid legacy compatibility does not waive ordinary recovery rules for damaged records.
 
 **Export CSV** recomputes the current valid scenario and includes all nine inputs, annual results, three investment summaries and the entire six-column ledger. **Export comparison CSV** includes each saved case's inputs and summary differences; export a case separately for its annual rows. On-screen rounding does not affect CSV calculation precision.
