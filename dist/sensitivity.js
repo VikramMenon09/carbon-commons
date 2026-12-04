@@ -1,5 +1,6 @@
 /** Independent carbon-price trials using the existing hypothetical business model. */
 import { calculateBusiness } from "./business.js";
+import { buildCarbonPriceBreakEven } from "./break-even.js";
 import { APP_VERSION } from "./version.js";
 
 export const FIXED_CARBON_PRICES = Object.freeze([0, 25, 50, 100, 150, 200]);
@@ -21,6 +22,7 @@ export function buildCarbonPriceSensitivity(input = {}) {
       isCurrent: carbonPrice === normalized.carbonPrice,
       scenario: calculateBusiness({ ...normalized, carbonPrice }),
     })),
+    breakEven: buildCarbonPriceBreakEven(normalized),
   };
 }
 
@@ -80,6 +82,7 @@ export function sensitivityToCSV(report) {
     throw new TypeError("Pass a carbon-price sensitivity report with valid inputs.");
   }
   const rebuilt = buildCarbonPriceSensitivity(report.input);
+  const boundary = rebuilt.breakEven;
   const trialHeaders = ["Carbon price (USD/tonne CO2e)", "Current input price"];
   const lines = [
     ["Carbon Commons carbon-price sensitivity"],
@@ -98,6 +101,25 @@ export function sensitivityToCSV(report) {
     [],
     ["Original normalized inputs"],
     ...INPUT_FIELDS.map(([key, label]) => [label, rebuilt.input[key]]),
+    [],
+    ["Investment break-even carbon price"],
+    ["Break-even status", boundary.status],
+    ["Break-even reason", boundary.reason],
+    ["Search minimum (USD/tonne CO2e)", boundary.range.min],
+    ["Search maximum (USD/tonne CO2e)", boundary.range.max],
+    ["Break-even interpretation", "Approximate numerical boundary for nonnegative NPV; only carbon price changes. No extrapolation beyond the supported range and no recommendation"],
+    ["Search method", "Bounded bisection of nonnegative binary64 price encodings; a threshold retains adjacent negative and nonnegative model evaluations. Floating-point results are not an exact real-arithmetic root"],
+    ["Search interior evaluations", boundary.searchProbes],
+    ["Evidence", "Carbon price (USD/tonne CO2e)", "Annual cash benefit (USD/year)", "Net present value over selected period (USD at year zero)"],
+    ...[
+      ["Current input price", boundary.current],
+      ["Search lower endpoint", boundary.lowerEndpoint],
+      ["Search upper endpoint", boundary.upperEndpoint],
+      ["Below break-even bracket", boundary.below],
+      [boundary.status === "already_nonnegative" ? "Zero-price evidence (already nonnegative)" : "Nonnegative break-even estimate", boundary.threshold],
+      ["Undefined calculation", boundary.undefinedPoint],
+    ].filter(([, point]) => point != null).map(([label, point]) =>
+      [label, point.carbonPrice, point.annualBenefit, point.netPresentValue]),
     [],
     ["Trial summaries"],
     [...trialHeaders, ...SUMMARY_FIELDS.map(([, label]) => label)],

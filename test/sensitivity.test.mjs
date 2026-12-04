@@ -79,7 +79,7 @@ test("fixed grid is frozen and default normalization returns independent arrays 
   assert.ok(Object.isFrozen(FIXED_CARBON_PRICES));
   assert.throws(() => FIXED_CARBON_PRICES.push(300), TypeError);
   const report = buildCarbonPriceSensitivity();
-  assert.deepEqual(Object.keys(report), ["input", "prices", "rows"]);
+  assert.deepEqual(Object.keys(report), ["input", "prices", "rows", "breakEven"]);
   assert.deepEqual(report.input, BUSINESS_DEFAULTS);
   assert.notEqual(report.input, BUSINESS_DEFAULTS);
   assert.notEqual(report.prices, FIXED_CARBON_PRICES);
@@ -400,7 +400,7 @@ test("CSV rebuilds edited rows, prices and labels without reading or trusting th
   report.prices = [999];
   report.labels = ["=1+1"];
   assert.equal(sensitivityToCSV(report), expected);
-  for (const key of ["rows", "prices", "labels"]) {
+  for (const key of ["rows", "prices", "labels", "breakEven"]) {
     Object.defineProperty(report, key, {get() { throw new Error("Untrusted output read"); }});
   }
   assert.equal(sensitivityToCSV(report), expected);
@@ -435,5 +435,54 @@ test("largest off-grid export contains all seven complete thirty-year ledgers", 
     const trial = ledgers.filter((row) => row[0] === String(price));
     assert.deepEqual(trial.map((row) => row[2]), Array.from({length: 31}, (_, year) => String(year)));
     assert.ok(trial.every((row) => row[1] === String(price === 60.25)));
+  }
+});
+
+test("break-even CSV retains independent zero-rate boundary evidence and unchanged trial ledgers", () => {
+  // Two years * five avoided tonnes * p - $100 = 10p - 100.
+  const report = buildCarbonPriceSensitivity({...INPUT, annualSavings: 0,
+    reductionPercent: 50, discountRate: 0});
+  assert.equal(report.breakEven.status, "threshold");
+  assert.equal(report.breakEven.threshold.carbonPrice, 10);
+  const {rows, summaries, ledgers} = csvTables(report);
+  assert.deepEqual(rows.find((row) => row[0] === "Break-even status"), ["Break-even status", "threshold"]);
+  assert.deepEqual(rows.find((row) => row[0] === "Nonnegative break-even estimate"),
+    ["Nonnegative break-even estimate", "10", "50", "0"]);
+  const lower = rows.find((row) => row[0] === "Below break-even bracket");
+  assert.equal(Number(lower[1]), 9.999999999999998);
+  assert.ok(Number(lower[3]) < 0);
+  assert.deepEqual(rows.find((row) => row[0] === "Search lower endpoint"),
+    ["Search lower endpoint", "0", "0", "-100"]);
+  assert.deepEqual(rows.find((row) => row[0] === "Search upper endpoint"),
+    ["Search upper endpoint", "200", "1000", "1900"]);
+  assert.equal(summaries.length, 6);
+  assert.equal(ledgers.length, 18, "The threshold is evidence, not an extra grid trial");
+  assert.match(rows.find((row) => row[0] === "Break-even interpretation")[1], /No extrapolation/);
+  const expected = sensitivityToCSV(report);
+  report.breakEven.threshold.carbonPrice = 199;
+  report.breakEven.status = "edited";
+  assert.equal(sensitivityToCSV(report), expected, "Recompute all evidence when exporting");
+});
+
+test("break-even CSV distinguishes covered, no-response, out-of-range and undefined results", () => {
+  const examples = [
+    [{}, "already_nonnegative", "nonnegative_at_zero"],
+    [{annualTonnes: 0, annualSavings: 0, investment: 100}, "no_response", "zero_modeled_avoided_emissions"],
+    [{...INPUT, investment: 1000}, "not_reached", "negative_at_upper_bound"],
+    [{...INPUT, annualSavings: Number.MIN_VALUE, investment: 0}, "undefined", "undefined_at_lower_bound"],
+  ];
+  for (const [input, status, reason] of examples) {
+    const {rows} = csvTables(buildCarbonPriceSensitivity(input));
+    assert.equal(rows.find((row) => row[0] === "Break-even status")[1], status);
+    assert.equal(rows.find((row) => row[0] === "Break-even reason")[1], reason);
+    assert.equal(rows.some((row) => row[0] === "Below break-even bracket"), false);
+    if (status === "already_nonnegative") {
+      assert.equal(rows.find((row) => row[0] === "Zero-price evidence (already nonnegative)")[1], "0");
+      assert.equal(rows.some((row) => row[0] === "Nonnegative break-even estimate"), false);
+    } else assert.equal(rows.some((row) => row[0] === "Nonnegative break-even estimate"), false);
+    if (status === "undefined") {
+      assert.equal(rows.find((row) => row[0] === "Undefined calculation")[3], "Not defined");
+    }
+    assert.doesNotMatch(sensitivityToCSV({input}), /NaN|Infinity|undefined,/);
   }
 });

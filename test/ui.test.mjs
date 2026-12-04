@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { freshState, STORAGE_KEY } from "../dist/state.js";
 import { controlFormats } from "../dist/format.js";
+import { APP_VERSION } from "../dist/version.js";
 
 // A narrow DOM port for event/state tests, not a browser layout emulator.
 // Native number-input behavior, keyboard access and layout are checked in-browser.
@@ -318,7 +319,7 @@ test("saved-file export includes both labs and exact assumptions while the curre
     assert.match(response.headers.get("content-type"), /application\/json/);
     const data = await response.json();
     assert.deepEqual(data.scenarios, initial.saved.map(({ id, ...record }) => record));
-    assert.equal(data.appVersion, "1.6.0");
+    assert.equal(data.appVersion, APP_VERSION);
     assert.equal(app.raw, before);
     assert.equal(app.writes.length, 0);
   } finally { app.restore(); }
@@ -503,6 +504,8 @@ test("sensitivity exports current valid assumptions and remains blocked through 
     assert.equal(app.downloads.at(-1).name, "carbon-commons-business-price-sensitivity.csv");
     const csv = await (await fetch(app.downloads.at(-1).url)).text();
     assert.match(csv, /Annual operating savings excluding carbon charge \(USD\/year\),5000\r\n/);
+    assert.match(validHTML, /About \$66\.67 \/ t CO₂e/);
+    assert.match(csv, /Break-even status,threshold\r\n/);
     assert.equal(currentTrial(csv)[9], "8750");
     assert.equal(currentTrial(csv)[15], "-6250");
     assert.equal(app.raw, validStorage, "Export must not write scenario storage");
@@ -518,6 +521,11 @@ test("sensitivity exports current valid assumptions and remains blocked through 
     assert.equal(app.disclosure("business-sensitivity").open, true);
     app.click("#download-sensitivity");
     const repaired = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.match(app.node("#result-content").innerHTML, /About \$40 \/ t CO₂e/);
+    const estimate = repaired.split("\r\n")
+      .find((line) => line.startsWith("Nonnegative break-even estimate,")).split(",");
+    assert.ok(Math.abs(Number(estimate[1]) - 40) < 2e-14);
+    assert.deepEqual(estimate.slice(2), ["10000", "0"]);
     assert.equal(currentTrial(repaired)[9], "10750");
     assert.equal(currentTrial(repaired)[15], "3750", "Recreated button must export the newly valid report");
     const writes = app.writes.length;

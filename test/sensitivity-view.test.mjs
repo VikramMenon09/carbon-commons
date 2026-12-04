@@ -60,3 +60,29 @@ test("tiny negative investment outcomes keep their sign and tiny positive paybac
   }));
   assert.equal((quick.match(/<td>&lt;0\.1<\/td>/g) || []).length, 6);
 });
+
+test("break-even summary explains the independently worked discounted price without adding trials", () => {
+  const html = sensitivityMarkup(buildCarbonPriceSensitivity({annualTonnes: 10,
+    reductionPercent: 20, annualSavings: 10, investment: 100,
+    horizonYears: 2, discountRate: 100}));
+  assert.match(html, /aria-labelledby="break-even-title"/);
+  assert.match(html, /What price covers the investment\?/);
+  assert.match(html, /About \$61\.67 \/ t CO₂e/);
+  assert.match(html, /displayed estimate is rounded/);
+  assert.match(html, /not a forecast or investment recommendation/);
+  assert.equal((html.match(/scope="row"/g) || []).length, 6);
+});
+
+test("break-even summary distinguishes no required price, no response, unsupported and undefined outcomes", () => {
+  for (const [input, text] of [
+    [{}, /Already covered at \$0/],
+    [{annualTonnes: 0, annualSavings: 0, investment: 100}, /Price cannot close the gap/],
+    [{investment: 1e12}, /Not reached by \$200 \/ t CO₂e/],
+    [{annualSavings: Number.MIN_VALUE, investment: 0, discountRate: 100}, /Break-even price not defined/],
+  ]) assert.match(sensitivityMarkup(buildCarbonPriceSensitivity(input)), text);
+  const tiny = sensitivityMarkup(buildCarbonPriceSensitivity({annualTonnes: 1,
+    reductionPercent: 100, annualSavings: 0, investment: 1e-12,
+    horizonYears: 1, discountRate: 0}));
+  assert.match(tiny, /About \$1\.00e-12/);
+  assert.doesNotMatch(tiny, /About \$0(?:\s|\.00)/);
+});

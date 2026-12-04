@@ -4,7 +4,7 @@ Version 1.5.0 adds **Explore carbon prices** to the business lab. It compares th
 
 Only carbon price changes. Revenue, operating cost, baseline emissions, assumed emissions reduction, upfront investment, annual operating savings, analysis period and real discount rate remain fixed at the current valid inputs. Emissions do not respond to the trial price in this business model. The household policy model is separate.
 
-These sample prices are hypothetical, with no country, calendar year, observed market or probability distribution attached. They are not price forecasts or recommended assumptions. A positive NPV at one trial does not establish investment suitability. The table samples outcomes; it does not estimate a break-even price, optimize a policy or verify a complete investment appraisal.
+These sample prices are hypothetical, with no country, calendar year, observed market or probability distribution attached. They are not price forecasts or recommended assumptions. A positive NPV at one trial does not establish investment suitability. The table samples outcomes. Version 1.7.0 adds a separate [investment break-even estimate](BREAK_EVEN.md) above it, using the same assumptions and model. Neither feature optimizes a policy or verifies a complete investment appraisal.
 
 ## Use the comparison
 
@@ -12,7 +12,7 @@ Open **Explore carbon prices** below the annual business details. The table mark
 
 The section starts closed. Its open state stays in the current tab through valid edits, reset, saved-case loads and lab navigation; opening it does not change browser storage. A valid input edit recomputes the trials. With an invalid draft, the previous valid results remain visible with the existing notice, and **Export sensitivity CSV** is disabled until all inputs are valid. Saved-case comparison exports retain their existing independent behavior.
 
-**Export sensitivity CSV** creates `carbon-commons-business-price-sensitivity.csv`. It includes the app release, hypothetical scope and units, all nine current inputs, the sampling rule, every trial's annual and investment summaries, and the complete year-zero-through-final-year ledger for every price. It uses calculation precision, rather than display rounding. Exporting does not save or replace a scenario.
+**Export sensitivity CSV** creates `carbon-commons-business-price-sensitivity.csv`. It includes the app release, hypothetical scope and units, all nine current inputs, the sampling rule, break-even status and numerical evidence, every sampled trial's annual and investment summaries, and the complete year-zero-through-final-year ledger for every price. It uses calculation precision, rather than display rounding. Exporting does not save or replace a scenario.
 
 Existing saved scenarios and links contain the same nine inputs. Loading one reconstructs its sensitivity report; there is no new stored setting, sample-price field or link migration. The original scenario CSV and saved-comparison CSV remain available.
 
@@ -45,8 +45,8 @@ A current price of 60.25 adds a seventh row with annual benefit 130.5 and NPV -2
 
 ## API and numerical behavior
 
-`buildCarbonPriceSensitivity(input = {})` validates and normalizes through `calculateBusiness`, including its existing defaults for omitted fields. It returns `{ input, prices, rows }`; each row contains `{ carbonPrice, isCurrent, scenario }`, where `scenario` is the full business result with its annual ledger. Exactly one row is current. The exported `FIXED_CARBON_PRICES` array is frozen; report arrays and input snapshots are independent copies. Caller inputs and model defaults are not changed.
+`buildCarbonPriceSensitivity(input = {})` validates and normalizes through `calculateBusiness`, including its existing defaults for omitted fields. It returns `{ input, prices, rows, breakEven }`; each row contains `{ carbonPrice, isCurrent, scenario }`, where `scenario` is the full business result with its annual ledger. Exactly one row is current. `breakEven` contains the separately bounded analysis described in the [break-even contract](BREAK_EVEN.md); it does not add a row to the fixed price grid. The exported `FIXED_CARBON_PRICES` array is frozen; report arrays and input snapshots are independent copies. Caller inputs and model defaults are not changed.
 
-`sensitivityToCSV(report)` requires an input object and reconstructs the report solely from that object. Modified result rows, labels, prices or ledgers cannot change its output. Invalid input values still fail normal business validation; a partial input object retains the same defaults as the underlying model. CSV uses standard quoting, CRLF line endings and `String(number)` values. Undefined values are the explicit text `Not defined`.
+`sensitivityToCSV(report)` requires an input object and reconstructs the report solely from that object. Modified result rows, labels, prices, break-even results or ledgers cannot change its output. Invalid input values still fail normal business validation; a partial input object retains the same defaults as the underlying model. CSV uses standard quoting, CRLF line endings and `String(number)` values. Undefined values are the explicit text `Not defined`.
 
 Zero remains distinct from a small nonzero value. A positive discounted cash flow that underflows in the existing engine leaves its dependent PV and NPV values undefined; its trial and annual ledger are retained. An undefined payback also remains undefined. Exact current-price deduplication uses numerical equality, with no tolerance or rounding. Different nearby prices can have the same displayed or calculated outcome because the model uses finite-precision numbers; the input tokens still remain distinct.
