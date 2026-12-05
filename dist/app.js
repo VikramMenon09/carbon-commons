@@ -11,6 +11,8 @@ import { comparisonMarkup } from "./comparison-view.js";
 import { investmentMarkup } from "./investment-view.js";
 import { buildCarbonPriceSensitivity, sensitivityToCSV } from "./sensitivity.js";
 import { sensitivityMarkup } from "./sensitivity-view.js";
+import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "./policy-sensitivity.js";
+import { policySensitivityMarkup } from "./policy-sensitivity-view.js";
 import { MAX_SCENARIO_FILE_BYTES, parseScenarioFile, serializeScenarioFile } from "./scenario-file.js";
 import { scenarioFilePreview } from "./scenario-file-view.js";
 import {
@@ -369,8 +371,10 @@ function setActionsDisabled(value) {
   ["save-scenario", "download", "share"].forEach((id) => {
     $(`#${id}`).disabled = value;
   });
-  const sensitivityExport = $("#download-sensitivity");
-  if (sensitivityExport) sensitivityExport.disabled = value;
+  for (const id of ["download-sensitivity", "download-policy-sensitivity"]) {
+    const sensitivityExport = $(`#${id}`);
+    if (sensitivityExport) sensitivityExport.disabled = value;
+  }
   $("#result-status").hidden = !value;
 }
 function metric(label, value, detail, kind, featured = false) {
@@ -383,15 +387,21 @@ function renderResults() {
       ? calculateBusiness(state.business)
       : calculateScenario(state.policy);
   const sensitivity = mode === "business" ? buildCarbonPriceSensitivity(current.input) : null;
+  const policySensitivity = mode === "policy" ? buildPolicyPriceSensitivity(current.input) : null;
   $("#result-content").innerHTML =
     mode === "business"
       ? businessResults(current) + sensitivityMarkup(sensitivity, disclosureState.get("business-sensitivity"))
-      : policyResults(current);
+      : policyResults(current) + policySensitivityMarkup(policySensitivity, disclosureState.get("policy-sensitivity"));
   bindDisclosures();
   if (sensitivity) $("#download-sensitivity").addEventListener("click", () => {
     if (mode !== "business" || $("#download-sensitivity")?.disabled) return;
     downloadCSV(sensitivityToCSV(sensitivity), "price-sensitivity");
     toast("Sensitivity CSV exported with every price, assumption and annual cash-flow row.");
+  });
+  if (policySensitivity) $("#download-policy-sensitivity").addEventListener("click", () => {
+    if (mode !== "policy" || $("#download-policy-sensitivity")?.disabled) return;
+    downloadCSV(policySensitivityToCSV(policySensitivity), "price-sensitivity");
+    toast("Policy sensitivity CSV exported with every price, assumption and household row.");
   });
   const announcement =
     mode === "business"

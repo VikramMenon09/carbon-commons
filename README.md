@@ -11,6 +11,7 @@ Carbon Commons is a zero-dependency interactive lab for exploring carbon costs, 
 - **Business lab:** enter revenue, operating costs, emissions, a carbon price, investment cost, and annual savings. Compare annual outcomes and simple payback, then choose a 1–30 year period and real discount rate to see net present value and every year's cash flow. See the [investment timeline guide](docs/INVESTMENT.md).
 - **Explore carbon prices:** hold the other business assumptions fixed and compare six illustrative prices plus your exact current price. Estimate the carbon price at which discounted benefits cover the investment, with explicit out-of-range and undefined cases. Export the inputs, break-even evidence, outcomes and full annual ledger for every sampled trial. See the [price sensitivity guide](docs/SENSITIVITY.md).
 - **Policy lab:** vary a carbon price, revenue recycling, assumed emissions response, and household size. Compare direct charges and equal rebates across five synthetic income groups.
+- **Compare policy prices:** explore emissions, charges, rebates and each household group's net transfer at six illustrative prices plus your exact current price. Export the assumptions, household definitions, budget totals and every trial's full ledger. See the [policy price guide](docs/POLICY_SENSITIVITY.md).
 - **Compare scenarios:** save three business and three policy cases in browser-local storage. With two or more cases, compare every assumption and the main modeled outcomes side by side, choose a reference for the differences, and export the whole comparison to one CSV. Reload individual cases or copy reproducible links. See the [comparison guide](docs/COMPARISONS.md).
 - **Move saved cases between browsers:** export both labs' saved assumptions to JSON, review an imported file, and add valid cases as copies. Matching cases are skipped and insufficient space stops the entire addition. See the [scenario-file guide](docs/SCENARIO_FILES.md).
 
@@ -45,6 +46,7 @@ Tests exercise independently calculated examples, conservation of policy revenue
 | `dist/sensitivity.js`, `dist/sensitivity-view.js`     | Fixed-assumption carbon-price trials, accessible table and complete CSV |
 | `dist/break-even.js`                               | Bounded investment break-even estimates from the unchanged cash-flow model |
 | `dist/model.js`                                     | Household carbon-charge and rebate accounting                 |
+| `dist/policy-sensitivity.js`, `dist/policy-sensitivity-view.js` | Policy price trials, household transfer tables and full CSV evidence |
 | `dist/state.js`                                     | Validation of stored records and shareable scenarios          |
 | `dist/workspace.js`                                 | Working scenarios, safe recovery, and browser-storage updates |
 | `dist/scenario-file.js`, `dist/scenario-file-view.js` | Bounded saved-case files, explicit import previews and portable input snapshots |
