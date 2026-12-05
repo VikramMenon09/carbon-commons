@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { freshState, STORAGE_KEY } from "../dist/state.js";
 import { controlFormats } from "../dist/format.js";
 import { APP_VERSION } from "../dist/version.js";
+import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "../dist/policy-sensitivity.js";
 
 // A narrow DOM port for event/state tests, not a browser layout emulator.
 // Native number-input behavior, keyboard access and layout are checked in-browser.
@@ -74,6 +75,7 @@ async function appHarness(
           }
           if (selector === "#result-content" || selector === "#app") {
             nodes.delete("#download-sensitivity");
+            nodes.delete("#download-policy-sensitivity");
           }
         },
         id: selector.startsWith("#") ? selector.slice(1) : "",
@@ -108,11 +110,12 @@ async function appHarness(
         !node("#scenario-file-preview").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     if (selector === "#recover-storage" &&
         !node("#storage-notice").innerHTML.includes('id="recover-storage"')) return null;
-    if (selector === "#download-sensitivity" &&
-        !node("#result-content").innerHTML.includes('id="download-sensitivity"')) return null;
+    if (["#download-sensitivity", "#download-policy-sensitivity"].includes(selector) &&
+        !node("#result-content").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     return node(selector);
   };
-  const values = freshState().business;
+  const policyControls = hash.split("?")[0] === "#policy";
+  const values = freshState()[policyControls ? "policy" : "business"];
   const labels = {
     revenue: "Revenue",
     operatingCost: "Operating costs",
@@ -123,17 +126,21 @@ async function appHarness(
     annualSavings: "Yearly savings",
     horizonYears: "Analysis period",
     discountRate: "Annual real discount rate",
+    rebateShare: "Revenue returned",
+    response: "Reduction at $100/t",
+    householdSize: "Average household size",
   };
   const controls = Object.entries(values).map(([name, value]) => {
     const control = node(`#${name}`);
     Object.assign(control, {
       name,
       value: String(value),
-      type: ["carbonPrice", "reductionPercent"].includes(name)
+      type: policyControls || ["carbonPrice", "reductionPercent"].includes(name)
         ? "range"
         : "number",
-      min: name === "horizonYears" ? "1" : "0",
+      min: ["horizonYears", "householdSize"].includes(name) ? "1" : "0",
       max:
+        policyControls ? String({ carbonPrice: 200, rebateShare: 100, response: 40, householdSize: 6 }[name]) :
         name === "horizonYears" ? "30" : name === "discountRate" ? "100" : name === "carbonPrice"
           ? "200"
           : name === "reductionPercent"
@@ -144,10 +151,10 @@ async function appHarness(
       labels: [{ textContent: labels[name] }],
     });
     control.closest = (selector) => selector === "details"
-      ? disclosures.get(["revenue", "operatingCost"].includes(name)
+      ? disclosures.get(policyControls ? (["response", "householdSize"].includes(name) ? "policy-assumptions" : "") : ["revenue", "operatingCost"].includes(name)
         ? "business-context" : ["horizonYears", "discountRate"].includes(name) ? "business-timing" : "")
       : null;
-    control.dataset.step = name === "carbonPrice" ? "5" : "1";
+    control.dataset.step = name === "householdSize" ? "0.1" : ["carbonPrice", "rebateShare"].includes(name) ? "5" : "1";
     control.dataset.previousValue = String(value);
     Object.defineProperty(control, "valueAsNumber", {
       get: () => (control.value.trim() === "" ? NaN : Number(control.value)),
@@ -534,6 +541,89 @@ test("sensitivity exports current valid assumptions and remains blocked through 
     app.navigate("#business");
     assert.equal(app.disclosure("business-sensitivity").open, true);
     assert.equal(app.writes.length, writes);
+    app.runTimers();
+  } finally { app.restore(); }
+});
+
+test("policy sensitivity follows valid drafts, rejects invalid exports and retains view-only disclosure state", async () => {
+  const app = await appHarness(undefined, undefined, "#policy");
+  try {
+    assert.equal(app.disclosure("policy-sensitivity").open, false);
+    app.toggle("policy-sensitivity", true);
+    assert.equal(app.writes.length, 0);
+    app.input("carbonPrice", 125);
+    app.input("response", 40);
+    assert.equal(app.disclosure("policy-sensitivity").open, true);
+    assert.match(app.node("#result-content").innerHTML, /7 illustrative prices/);
+    const validHTML = app.node("#result-content").innerHTML;
+    const validStorage = app.raw;
+    const expected = { ...freshState().policy, carbonPrice: 125, response: 40 };
+    app.click("#download-policy-sensitivity");
+    assert.equal(app.downloads.at(-1).name, "carbon-commons-policy-price-sensitivity.csv");
+    const csv = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.equal(csv, policySensitivityToCSV(buildPolicyPriceSensitivity(expected)));
+    assert.equal(app.raw, validStorage);
+    app.input("response", "");
+    assert.equal(app.node("#download-policy-sensitivity").disabled, true);
+    assert.equal(app.node("#result-status").hidden, false);
+    assert.equal(app.node("#result-content").innerHTML, validHTML);
+    assert.equal(app.raw, validStorage);
+    app.click("#download-policy-sensitivity");
+    assert.equal(app.downloads.length, 1);
+    app.input("response", 20);
+    assert.equal(app.node("#download-policy-sensitivity").disabled, false);
+    assert.equal(app.disclosure("policy-sensitivity").open, true);
+    app.click("#download-policy-sensitivity");
+    const repaired = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.equal(repaired, policySensitivityToCSV(buildPolicyPriceSensitivity({ ...expected, response: 20 })));
+    const writes = app.writes.length;
+    app.navigate("#business");
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /download-policy-sensitivity|policy-sensitivity/);
+    app.navigate("#policy");
+    assert.equal(app.disclosure("policy-sensitivity").open, true);
+    assert.equal(app.writes.length, writes);
+    app.runTimers();
+  } finally { app.restore(); }
+});
+
+test("policy sensitivity preserves imported exact prices in saves, links and exports", async () => {
+  const state = freshState();
+  state.policy.carbonPrice = 60.12345678912345;
+  const original = JSON.stringify(state);
+  let copied;
+  const app = await appHarness(original, { writeText: async (text) => { copied = text; } }, "#policy");
+  try {
+    assert.match(app.node("#result-content").innerHTML, /7 illustrative prices/);
+    assert.equal(app.raw, original);
+    app.toggle("policy-sensitivity", true);
+    app.click("#download-policy-sensitivity");
+    const csv = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.equal(csv, policySensitivityToCSV(buildPolicyPriceSensitivity(state.policy)));
+    // Reproduce Chrome's range serialization without changing the imported
+    // attribute/draft snapshot; a different slider must not round this input.
+    // This narrow DOM port does not parse native range properties from HTML.
+    const priceMarkup = app.node("#app").innerHTML.match(/<input type="range" id="carbonPrice"[^>]+>/)[0];
+    const price = app.node("#carbonPrice");
+    price.step = priceMarkup.match(/ step="([^"]+)"/)[1];
+    price.dataset.previousValue = priceMarkup.match(/ data-previous-value="([^"]+)"/)[1];
+    assert.equal(price.step, "any");
+    assert.equal(price.dataset.previousValue, String(state.policy.carbonPrice));
+    price.value = "60.1234567891235";
+    app.input("rebateShare", 70);
+    state.policy.rebateShare = 70;
+    assert.equal(JSON.parse(app.raw).policy.carbonPrice, state.policy.carbonPrice);
+    app.click("#download-policy-sensitivity");
+    assert.equal(await (await fetch(app.downloads.at(-1).url)).text(),
+      policySensitivityToCSV(buildPolicyPriceSensitivity(state.policy)));
+    await app.click("#share");
+    assert.match(copied, /carbonPrice=60\.12345678912345/);
+    assert.doesNotMatch(copied, /sensitivity|prices=/);
+    app.click("#save-scenario");
+    assert.deepEqual(JSON.parse(app.raw).saved[0].input, state.policy);
+    app.click("#reset");
+    assert.equal(app.disclosure("policy-sensitivity").open, true);
+    assert.match(app.node("#result-content").innerHTML, /6 illustrative prices/);
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /scope="row">60\.12345678912345</);
     app.runTimers();
   } finally { app.restore(); }
 });

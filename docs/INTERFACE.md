@@ -18,6 +18,8 @@ The business result leads with NPV and its period/rate. Annual cash benefit, emi
 
 Opening detail changes only the view. Every row remains part of the model result and the same full-precision CSV. Large totals use compact display labels where needed; exports retain calculation precision. The hypothetical-input label, model limits, undefined-NPV explanation, invalid-draft notice and storage-recovery notice remain visible without opening an evidence section.
 
+Version 1.8 adds **Explore carbon prices** to the policy lab. Its first table compares annual average emissions, charges, equal rebates and retained funds; its second compares each synthetic group's net transfer. Both mark the exact current price, retain sticky price labels and expose named keyboard-scrollable regions. The separate **Export policy sensitivity CSV** includes every input, source household, budget total and household row. The response assumption stays fixed, but its modeled effect can change with price, so the tax base and rebate can fall as price rises. The panel starts closed and states the limits of the synthetic calculation; see the [policy price guide](POLICY_SENSITIVITY.md).
+
 Disclosure choices stay in this tab while editing, loading, resetting, switching labs or choosing another saved reference. Reloading begins with the simple view again. These choices do not write browser scenario storage. If validation finds an invalid control inside a closed group, every containing disclosure opens without moving the user's typing focus.
 
 Saved business cards include their NPV, years and real rate as well as annual benefit and simple payback. Cases that differ only in timing are therefore distinguishable before opening the full comparison.

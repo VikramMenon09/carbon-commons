@@ -75,6 +75,8 @@ There is no input-output model, demand curve, marginal abatement-cost curve, dif
 
 Run `node --test test/model.test.mjs` from the project directory. Tests cover an independently calculated default, budget balance over 180 parameter combinations, zero price, all/no rebates, response sensitivity, household-size scaling, invalid bounds, immutable baselines, neutral-transfer precision, small transfers, and faithful CSV export.
 
+The [policy price comparison](POLICY_SENSITIVITY.md) repeats this unchanged model at six illustrative prices plus the exact current price. Rebate share, response parameter and household size stay fixed; realized reduction and remaining emissions are recomputed. Trials are separate annual scenarios, not a forecast, time path, probability distribution or search for an optimal policy. Its CSV retains complete synthetic household definitions and every trial's household and budget evidence.
+
 ## Business transition calculator
 
 The separate business calculator compares illustrative annual operating cash flows before and after a user-specified emissions-reduction investment. It does not apply the household response formula or distribute rebates. Every business number is a user input or an explicitly hypothetical default, not a verified company estimate.

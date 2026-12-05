@@ -1,3 +1,24 @@
+/**
+ * Native range getters can round an imported decimal before the user edits it.
+ * While step is "any", retain the exact imported number stored by the form.
+ * Native validity still governs drafts; edited ranges use their native value.
+ */
+function effectiveValue(control) {
+  const native = control.valueAsNumber;
+  if (control.type !== "range" || control.step !== "any"
+      || control.value.trim() === "" || !control.validity.valid
+      || !Number.isFinite(native)) return native;
+  const token = control.dataset?.previousValue;
+  if (typeof token !== "string"
+      || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(token))
+    return native;
+  const imported = Number(token);
+  const min = Number(control.min);
+  const max = Number(control.max);
+  return Number.isFinite(imported) && Number.isFinite(min) && Number.isFinite(max)
+    && imported >= min && imported <= max ? imported : native;
+}
+
 /** Read native form validity without committing an incomplete draft. */
 export function readDraft(form) {
   const values = {};
@@ -18,8 +39,8 @@ export function readDraft(form) {
       control.setAttribute("aria-describedby", descriptions.join(" "));
     else control.removeAttribute("aria-describedby");
     if (!valid) invalid.push(control);
-    values[control.name] =
-      control.valueAsNumber === 0 ? 0 : control.valueAsNumber;
+    const value = effectiveValue(control);
+    values[control.name] = value === 0 ? 0 : value;
   }
   return { values, invalid };
 }
@@ -27,9 +48,10 @@ export function readDraft(form) {
 /** Draft readouts must follow the inputs even while another field is invalid. */
 export function synchronizeReadouts(form, formats) {
   for (const control of form.elements) {
-    if (!formats[control.name] || !Number.isFinite(control.valueAsNumber))
+    const value = effectiveValue(control);
+    if (!formats[control.name] || !Number.isFinite(value))
       continue;
-    const formatted = formats[control.name](control.valueAsNumber);
+    const formatted = formats[control.name](value);
     const output = form.querySelector(`#${control.name}-value`);
     if (output) output.textContent = formatted;
     control.setAttribute("aria-valuetext", formatted);
@@ -86,7 +108,7 @@ export function stepImportedRange(event) {
   const step = Number(control.dataset.step);
   const min = Number(control.min);
   const max = Number(control.max);
-  const next = nextRangeValue(control.valueAsNumber, min, step, direction);
+  const next = nextRangeValue(effectiveValue(control), min, step, direction);
   event.preventDefault();
   control.step = String(step);
   control.value = String(Math.min(max, Math.max(min, Number(next.toFixed(8)))));
