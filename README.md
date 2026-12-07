@@ -14,6 +14,7 @@ Carbon Commons is a zero-dependency interactive lab for exploring carbon costs, 
 - **Compare policy prices:** explore emissions, charges, rebates and each household group's net transfer at six illustrative prices plus your exact current price. Export the assumptions, household definitions, budget totals and every trial's full ledger. See the [policy price guide](docs/POLICY_SENSITIVITY.md).
 - **Compare scenarios:** save three business and three policy cases in browser-local storage. With two or more cases, compare every assumption and the main modeled outcomes side by side, choose a reference for the differences, and export the whole comparison to one CSV. Reload individual cases or copy reproducible links. See the [comparison guide](docs/COMPARISONS.md).
 - **Move saved cases between browsers:** export both labs' saved assumptions to JSON, review an imported file, and add valid cases as copies. Matching cases are skipped and insufficient space stops the entire addition. See the [scenario-file guide](docs/SCENARIO_FILES.md).
+- **Keep a readable scenario report:** export the current business or policy case as a self-contained HTML file. Open it offline or print it with all assumptions, units, results and the complete annual or household ledger. See the [report guide](docs/SCENARIO_REPORTS.md).
 
 All presets are hypothetical, in illustrative USD. The models are **not calibrated forecasts, accounting statements, or investment appraisals**. Read the [methodology](docs/METHODOLOGY.md) for every equation, omission, and primary source.
 
@@ -50,9 +51,10 @@ Tests exercise independently calculated examples, conservation of policy revenue
 | `dist/state.js`                                     | Validation of stored records and shareable scenarios          |
 | `dist/workspace.js`                                 | Working scenarios, safe recovery, and browser-storage updates |
 | `dist/scenario-file.js`, `dist/scenario-file-view.js` | Bounded saved-case files, explicit import previews and portable input snapshots |
+| `dist/scenario-report.js`                           | Self-contained, printable reports recomputed from valid scenario inputs |
 | `dist/comparison.js`, `dist/comparison-view.js`       | Recomputed saved-case comparisons, CSV evidence, and accessible tables |
 | `dist/form.js`, `dist/format.js`                    | Draft input validation and consistent numerical presentation  |
-| `dist/version.js`                                   | App release identifier included in CSV and saved-case JSON exports |
+| `dist/version.js`                                   | App release identifier included in CSV, saved-case JSON and HTML reports |
 | `test/`                                             | Node's built-in test suite                                    |
 | `docs/METHODOLOGY.md`                               | Formulas, units, examples, and limits                         |
 | `scripts/serve.mjs`                                 | Local static preview                                          |
@@ -63,7 +65,7 @@ Static hosting serves the `dist/` directory. All asset paths are relative, so th
 
 ## Data and privacy
 
-The app sends no scenario data to a backend and requires no account. Saved scenarios stay in the current browser. A copied scenario URL includes its input values; share it only when you intend those inputs to be visible. CSVs include numerical assumptions and outputs; saved-case JSON files preserve names and inputs for reimport. Browser storage can be cleared or unavailable, so use exports for durable copies. File imports are processed in the browser and never automatically replace existing cases or the current form. If stored data is unreadable or partly invalid, the app keeps valid records in memory and pauses automatic saving. It preserves the original stored value until you explicitly choose to replace browser data with the current session. Unrelated changes from another tab are merged before ordinary writes; simultaneous changes to the same scenario can still replace one another.
+The app sends no scenario data to a backend and requires no account. Saved scenarios stay in the current browser. A copied scenario URL includes its input values; share it only when you intend those inputs to be visible. CSVs include numerical assumptions and outputs; saved-case JSON files preserve names and inputs for reimport. HTML reports include the current scenario's inputs and results, with no scripts or automatic network requests; their labeled online links work when deliberately opened. Browser storage can be cleared or unavailable, so use exports for durable copies. File imports are processed in the browser and never automatically replace existing cases or the current form. If stored data is unreadable or partly invalid, the app keeps valid records in memory and pauses automatic saving. It preserves the original stored value until you explicitly choose to replace browser data with the current session. Unrelated changes from another tab are merged before ordinary writes; simultaneous changes to the same scenario can still replace one another.
 
 The existing typefaces are served locally with the app under their upstream SIL Open Font Licenses; source URLs, hashes and licenses are in `dist/fonts/`. System fonts remain available as fallbacks. No external font requests, analytics, or tracking scripts are included.
 

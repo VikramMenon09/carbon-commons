@@ -22,6 +22,8 @@ Version 1.8 adds **Explore carbon prices** to the policy lab. Its first table co
 
 Disclosure choices stay in this tab while editing, loading, resetting, switching labs or choosing another saved reference. Reloading begins with the simple view again. These choices do not write browser scenario storage. If validation finds an invalid control inside a closed group, every containing disclosure opens without moving the user's typing focus.
 
+**Export report** downloads the current valid case as a readable HTML document. It opens offline with its assumptions, model version, units, interpretation limits and complete results. Use the browser's Print command to print or save a PDF. Exact table values preserve calculation precision; undefined values are labeled explicitly. The action is disabled with the other current-scenario exports while a draft is invalid. Exporting a report does not save a case or change the form. See the [report guide](SCENARIO_REPORTS.md).
+
 Saved business cards include their NPV, years and real rate as well as annual benefit and simple payback. Cases that differ only in timing are therefore distinguishable before opening the full comparison.
 
 ## Presentation and accessibility

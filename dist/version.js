@@ -1,2 +1,2 @@
 /** App release identity included in exported evidence; not a data calibration. */
-export const APP_VERSION = "1.8.0";
+export const APP_VERSION = "1.9.0";

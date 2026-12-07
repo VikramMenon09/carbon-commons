@@ -1,5 +1,19 @@
 # Verification record
 
+## Offline scenario reports, version 1.9.0
+
+Checked on 7 December 2026. Both labs export the current valid scenario as a deterministic, self-contained HTML report with exact inputs, units, app version, results and complete annual or household ledgers. Reports recompute through the existing engines; they add no numerical model, observed dataset, storage field or share schema. The 17 existing numerical, state, form, comparison, file and sensitivity modules retain their original bytes.
+
+A report manager supervised a real implementation worker and independently checked 14 reports with Python's HTML parser, Fraction and 100-digit Decimal arithmetic. The evidence covers 1,944 exact table cells, 540 independent numerical comparisons and 164 rejected invalid mode/type/boundary cases. Unknown hostile extra getters were not read. Full data, labels, links and IDs remained byte-identical through the print-style repairs.
+
+The local suite has 273 passing Node tests, including 13 report-contract tests and three new controller regressions. JavaScript syntax and Git whitespace checks pass. Actual Chrome 158 downloads from the served app verify filenames, HTML MIME, exact current inputs, keyboard export, unchanged storage, incomplete business drafts and repair, injected policy validity failures, saved-case loading, long imported decimals, existing CSV/comparison/sensitivity exports, share links and lab navigation. Both action groups fit 1280px, 375px and 320px without page overflow.
+
+Seven actual downloaded HTML files were opened through `file://` in an offline browser context. There were no HTTP requests or application errors. Captions, row/column headers, named table regions and keyboard horizontal scrolling were checked, along with the worked business and policy ledgers, 30-year maximum inputs, long decimals, zero, subnormal values and undefined results. Nine A4/Letter PDFs were printed by Chrome and rendered with Poppler. All 45 final pages were inspected: 23 changed pages were rechecked after the print repairs, and 22 pages retained the exact previously inspected PNG bytes. Text bounding boxes remain inside the page margins and each file retains its final reproduction links. Household ledgers stay together; screen focus outlines do not print. Table text remains 10pt rather than shrinking to fit long values.
+
+The checked primary references support the existing year-end present-value convention, constant-dollar/real-rate pairing and semantic HTML tables only. No external dataset, text, font or illustration was copied. The [report guide](SCENARIO_REPORTS.md) records the hypothetical scope and complete export contract. These browser checks cover the installed Chrome build, not a certified screen-reader or cross-browser print matrix. Actual independent Claude review and published CI/deployment are separate gates; local verification does not establish those outcomes.
+
+The actual Claude Code CLI was invoked with tools disabled and no session persistence, using a hash-recorded source snapshot. It returned HTTP 429 `usage_limit_reached` with zero input and output tokens, before reviewing any source. No Claude approval or independent Claude finding exists for version 1.9.0 yet. This candidate remains local and must receive actual Claude review, followed by exact-head CI and deployment checks, before publication can be called complete.
+
 ## Household policy price comparisons, version 1.8.0
 
 Checked on 5 December 2026. The policy lab compares six illustrative carbon prices plus the exact current price, retaining the other three assumptions. A closed-by-default disclosure contains annual average outcomes and all five groups' net transfers. Its CSV includes original normalized inputs, synthetic household definitions, every trial summary, budget total and household ledger. These are independent synthetic accounting trials, not forecasts, a time path or policy recommendations.

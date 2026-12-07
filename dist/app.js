@@ -13,6 +13,7 @@ import { buildCarbonPriceSensitivity, sensitivityToCSV } from "./sensitivity.js"
 import { sensitivityMarkup } from "./sensitivity-view.js";
 import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "./policy-sensitivity.js";
 import { policySensitivityMarkup } from "./policy-sensitivity-view.js";
+import { scenarioReportHTML } from "./scenario-report.js";
 import { MAX_SCENARIO_FILE_BYTES, parseScenarioFile, serializeScenarioFile } from "./scenario-file.js";
 import { scenarioFilePreview } from "./scenario-file-view.js";
 import {
@@ -277,7 +278,7 @@ function renderLab() {
     </aside>
     <section class="results" aria-label="Scenario results"><div class="results-heading"><h2 id="results-heading" tabindex="-1">Your results</h2><button class="lab-shortcut" type="button" id="edit-assumptions">Edit assumptions</button></div>
       <p id="result-status" class="result-status" hidden>Showing the last valid scenario. Fix the highlighted input to update these results.</p>
-      <div class="result-actions"><button class="btn btn-primary" id="save-scenario" type="button">${icon("save")}Save scenario</button><div class="action-group"><button class="btn" id="download" type="button">${icon("download")}Export CSV</button><button class="btn" id="share" type="button">${icon("link")}Copy scenario link</button></div></div>
+      <div class="result-actions"><button class="btn btn-primary" id="save-scenario" type="button">${icon("save")}Save scenario</button><div class="action-group"><button class="btn" id="download" type="button">${icon("download")}Export CSV</button><button class="btn" id="download-report" type="button">${icon("download")}Export report</button><button class="btn" id="share" type="button">${icon("link")}Copy scenario link</button></div></div>
       <div id="result-content"></div>
     </section></div>
     <section class="saved-panel" aria-labelledby="saved-title"><div class="section-heading"><div><h2 id="saved-title" tabindex="-1">Compare saved scenarios</h2><p>Keep up to three ${mode === "business" ? "business" : "policy"} cases in this browser.</p></div><span class="tag" id="save-count">0 / 3 saved</span></div><div id="saved-content"></div>
@@ -321,6 +322,7 @@ function renderLab() {
   );
   $("#save-scenario").addEventListener("click", saveScenario);
   $("#download").addEventListener("click", download);
+  $("#download-report").addEventListener("click", downloadReport);
   $("#share").addEventListener("click", share);
   $("#export-scenario-file").addEventListener("click", exportScenarioFile);
   $("#scenario-file-input").addEventListener("change", readScenarioFile);
@@ -368,7 +370,7 @@ function onInput(event) {
   renderResults();
 }
 function setActionsDisabled(value) {
-  ["save-scenario", "download", "share"].forEach((id) => {
+  ["save-scenario", "download", "download-report", "share"].forEach((id) => {
     $(`#${id}`).disabled = value;
   });
   for (const id of ["download-sensitivity", "download-policy-sensitivity"]) {
@@ -614,6 +616,13 @@ function download() {
 }
 function downloadCSV(csv, kind) {
   downloadFile(csv, "text/csv;charset=utf-8", `carbon-commons-${mode}-${kind}.csv`);
+}
+function downloadReport() {
+  const button = $("#download-report");
+  if (!button || button.disabled || !["business", "policy"].includes(mode)) return;
+  downloadFile(scenarioReportHTML(mode, current.input), "text/html;charset=utf-8",
+    `carbon-commons-${mode}-report.html`);
+  toast("Scenario report exported. Open it offline or print from your browser.");
 }
 function downloadFile(content, type, filename) {
   const url = URL.createObjectURL(

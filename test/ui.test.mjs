@@ -4,6 +4,7 @@ import { freshState, STORAGE_KEY } from "../dist/state.js";
 import { controlFormats } from "../dist/format.js";
 import { APP_VERSION } from "../dist/version.js";
 import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "../dist/policy-sensitivity.js";
+import { scenarioReportHTML } from "../dist/scenario-report.js";
 
 // A narrow DOM port for event/state tests, not a browser layout emulator.
 // Native number-input behavior, keyboard access and layout are checked in-browser.
@@ -106,6 +107,8 @@ async function appHarness(
     return nodes.get(selector);
   }
   const query = (selector) => {
+    if (selector === "#download-report" &&
+        !node("#app").innerHTML.includes('id="download-report"')) return null;
     if (["#confirm-scenario-import", "#cancel-scenario-import", "#file-preview-heading"].includes(selector) &&
         !node("#scenario-file-preview").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     if (selector === "#recover-storage" &&
@@ -307,6 +310,95 @@ function scenarioFile(records, name = "cases.json") {
   return { name, size: bytes.byteLength, arrayBuffer: async () => bytes.buffer };
 }
 function portable(mode, name, input) { return { mode, name, input }; }
+
+test("business report downloads current inputs without saving and blocks stale invalid drafts", async () => {
+  const app = await appHarness();
+  try {
+    app.input("investment", 100);
+    app.input("annualSavings", 60);
+    app.input("carbonPrice", 0);
+    app.input("horizonYears", 2);
+    app.input("discountRate", 100);
+    const valid = JSON.parse(app.raw).business;
+    const before = app.raw;
+    const writes = app.writes.length;
+    const validHTML = app.node("#result-content").innerHTML;
+    app.click("#download-report");
+    assert.equal(app.downloads.at(-1).name, "carbon-commons-business-report.html");
+    const response = await fetch(app.downloads.at(-1).url);
+    assert.match(response.headers.get("content-type"), /^text\/html;charset=utf-8$/);
+    assert.equal(await response.text(), scenarioReportHTML("business", valid));
+    assert.equal(app.raw, before);
+    assert.equal(app.writes.length, writes);
+    assert.equal(app.appended.length, 0);
+    app.input("investment", "");
+    assert.equal(app.node("#download-report").disabled, true);
+    assert.equal(app.node("#result-content").innerHTML, validHTML);
+    assert.equal(app.raw, before);
+    app.click("#download-report");
+    assert.equal(app.downloads.length, 1, "Direct handler invocation cannot export stale results");
+    app.input("investment", 200);
+    assert.equal(app.node("#download-report").disabled, false);
+    app.click("#download-report");
+    assert.equal(await (await fetch(app.downloads.at(-1).url)).text(),
+      scenarioReportHTML("business", { ...valid, investment: 200 }));
+    app.runTimers();
+    await assert.rejects(fetch(app.downloads.at(-1).url), TypeError);
+  } finally { app.restore(); }
+});
+
+test("policy reports retain exact imported values after an unrelated edit", async () => {
+  const state = freshState();
+  state.policy.carbonPrice = 60.12345678912345;
+  const app = await appHarness(JSON.stringify(state), undefined, "#policy");
+  try {
+    const priceMarkup = app.node("#app").innerHTML.match(/<input type="range" id="carbonPrice"[^>]+>/)[0];
+    const price = app.node("#carbonPrice");
+    price.step = priceMarkup.match(/ step="([^"]+)"/)[1];
+    price.dataset.previousValue = priceMarkup.match(/ data-previous-value="([^"]+)"/)[1];
+    price.value = "60.1234567891235";
+    app.input("rebateShare", 70);
+    state.policy.rebateShare = 70;
+    const before = app.raw;
+    const writes = app.writes.length;
+    app.click("#download-report");
+    assert.equal(app.downloads.at(-1).name, "carbon-commons-policy-report.html");
+    assert.equal(await (await fetch(app.downloads.at(-1).url)).text(),
+      scenarioReportHTML("policy", state.policy));
+    assert.equal(app.raw, before);
+    assert.equal(app.writes.length, writes);
+    app.input("response", "");
+    assert.equal(app.node("#download-report").disabled, true);
+    app.click("#download-report");
+    assert.equal(app.downloads.length, 1);
+    app.input("response", 20);
+    app.click("#download-report");
+    assert.equal(await (await fetch(app.downloads.at(-1).url)).text(),
+      scenarioReportHTML("policy", { ...state.policy, response: 20 }));
+    app.runTimers();
+  } finally { app.restore(); }
+});
+
+test("report export follows lab navigation and ignores a detached action on Contribute", async () => {
+  const app = await appHarness();
+  try {
+    const detachedClick = app.node("#download-report").listeners.get("click");
+    app.navigate("#policy");
+    app.click("#download-report");
+    assert.equal(await (await fetch(app.downloads.at(-1).url)).text(),
+      scenarioReportHTML("policy", freshState().policy));
+    app.navigate("#contribute");
+    assert.doesNotMatch(app.node("#app").innerHTML, /id="download-report"/);
+    detachedClick();
+    assert.equal(app.downloads.length, 1);
+    app.navigate("#business");
+    app.click("#download-report");
+    assert.equal(await (await fetch(app.downloads.at(-1).url)).text(),
+      scenarioReportHTML("business", freshState().business));
+    assert.equal(app.writes.length, 0);
+    app.runTimers();
+  } finally { app.restore(); }
+});
 
 test("saved-file export includes both labs and exact assumptions while the current draft is invalid", async () => {
   const initial = freshState();
