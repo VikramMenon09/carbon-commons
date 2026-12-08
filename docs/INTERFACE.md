@@ -12,7 +12,7 @@ In the policy lab, price and the share returned to households stay in the main f
 
 ## Results first, evidence on demand
 
-The single Save scenario / Export CSV / Copy scenario link toolbar sits above the report. It stays close to the result heading regardless of the number of years. It is not a sticky overlay and does not cover fields or keyboard focus.
+The single Save scenario / Export CSV / Export report / Copy scenario link toolbar sits above the report. It stays close to the result heading regardless of the number of years. It is not a sticky overlay and does not cover fields or keyboard focus.
 
 The business result leads with NPV and its period/rate. Annual cash benefit, emissions avoided and simple payback remain visible below it. **Review cash flow by year** opens the other investment totals, chart and complete year-zero-through-final-year ledger. **Annual business details** opens the operating comparison. **Explore carbon prices**, added in version 1.5, holds the other assumptions fixed and marks the current price among the illustrative trials. Version 1.7 adds a [break-even summary](BREAK_EVEN.md) within that disclosure, with an approximate price or a clear explanation of why none is reported. Its separate CSV includes the full numerical evidence and every sampled trial's annual ledger; see the [price sensitivity guide](SENSITIVITY.md). The policy table and complete saved-comparison assumptions use similar named disclosures. These evidence sections start closed; the saved comparison's outcome table remains immediately available.
 
@@ -21,6 +21,8 @@ Opening detail changes only the view. Every row remains part of the model result
 Version 1.8 adds **Explore carbon prices** to the policy lab. Its first table compares annual average emissions, charges, equal rebates and retained funds; its second compares each synthetic group's net transfer. Both mark the exact current price, retain sticky price labels and expose named keyboard-scrollable regions. The separate **Export policy sensitivity CSV** includes every input, source household, budget total and household row. The response assumption stays fixed, but its modeled effect can change with price, so the tax base and rebate can fall as price rises. The panel starts closed and states the limits of the synthetic calculation; see the [policy price guide](POLICY_SENSITIVITY.md).
 
 Disclosure choices stay in this tab while editing, loading, resetting, switching labs or choosing another saved reference. Reloading begins with the simple view again. These choices do not write browser scenario storage. If validation finds an invalid control inside a closed group, every containing disclosure opens without moving the user's typing focus.
+
+**Export report** downloads the current valid case as a readable HTML document. It opens offline with its assumptions, model version, units, interpretation limits and complete results. Use the browser's Print command to print or save a PDF. Exact table values preserve calculation precision; undefined values are labeled explicitly. The action is disabled with the other current-scenario exports while a draft is invalid. Exporting a report does not save a case or change the form. See the [report guide](SCENARIO_REPORTS.md).
 
 Saved business cards include their NPV, years and real rate as well as annual benefit and simple payback. Cases that differ only in timing are therefore distinguishable before opening the full comparison.
 
