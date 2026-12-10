@@ -35,6 +35,24 @@ test("undefined ratios and tiny negative differences are not presented as finite
   assert.ok(!html.includes("Infinity"));
 });
 
+test("zero-investment comparisons distinguish nonpositive cash effects from a defined zero payback", () => {
+  const html = comparisonMarkup(buildComparison("business", [
+    record("loss", { ...BUSINESS_DEFAULTS, investment: 0, annualSavings: -5000 }),
+    record("zero", { ...BUSINESS_DEFAULTS, investment: 0, annualSavings: -3750 }),
+    record("gain", { ...BUSINESS_DEFAULTS, investment: 0, annualSavings: -1000 }),
+  ]));
+  const displayedRow = (label) => {
+    const row = html.match(new RegExp(`<tr><th scope="row">${label}<span[\\s\\S]*?</tr>`))?.[0];
+    assert.ok(row, `Missing comparison row: ${label}`);
+    return [...row.matchAll(/<span class="comparison-value">([^<]*)<\/span>/g)].map(([, value]) => value);
+  };
+  assert.deepEqual(displayedRow("Annual net cash effect"), ["-1,250", "0", "2,750"]);
+  assert.deepEqual(displayedRow("Simple payback"), ["Not defined", "Not defined", "0"]);
+  assert.match(html, /Simple payback is “Not defined” when the annual net cash effect is zero or negative, even with zero upfront cost\./);
+  assert.match(html, /“Not defined” also marks ratios, nonzero discounted amounts or differences that cannot be represented as finite numbers\./);
+  assert.match(html, /A difference involving an undefined source value also stays “Not defined”\./);
+});
+
 test("policy percentage differences are labeled in percentage points", () => {
   const html = comparisonMarkup(buildComparison("policy", [
     record("a", DEFAULTS, "Shared", "policy"),
@@ -43,6 +61,8 @@ test("policy percentage differences are labeled in percentage points", () => {
   assert.match(html, /Change: \+25 percentage points/);
   assert.match(html, /relative growth rates/);
   assert.doesNotMatch(html, /Compare investment results/);
+  assert.ok(html.includes('<p class="comparison-explanation">Values are rounded for display; CSV retains calculation precision, inputs, units, and the app version. “Not defined” means a source ratio, discounted amount or difference cannot be represented as a finite number. Percentage changes here are differences in percentage points, not relative growth rates.</p>'));
+  assert.doesNotMatch(html, /Simple payback is “Not defined”/);
   assert.equal((html.match(/scope="row"/g) || []).length, 17);
 });
 

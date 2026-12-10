@@ -36,7 +36,7 @@ export function investmentResults(input, annualBenefit) {
       ? 2 ** -year
       : Math.exp(-decay);
     const discounted = annualBenefit * discountFactor;
-    const presentValue = annualBenefit > 0 && discounted === 0
+    const presentValue = annualBenefit !== 0 && discounted === 0
       ? null
       : discounted;
     if (presentValue === null) representable = false;

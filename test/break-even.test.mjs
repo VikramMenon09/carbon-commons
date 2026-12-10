@@ -301,3 +301,40 @@ test("bounded evidence remains finite or explicit null across materially differe
     }
   }
 });
+
+test("added operating costs can make exactly 200 the qualifying price", () => {
+  // Added cost 5000 + annual capital recovery 10000 require avoided charges 15000.
+  // At 75 tonnes avoided annually, the zero-rate five-year boundary is 200.
+  const report = buildCarbonPriceBreakEven({ annualSavings: -5000 });
+  assert.equal(report.status, "threshold");
+  assert.deepEqual(report.threshold, { carbonPrice: 200, annualBenefit: 10000, netPresentValue: 0 });
+  assert.equal(report.lowerEndpoint.annualBenefit, -5000);
+  assert.equal(report.lowerEndpoint.netPresentValue, -75000);
+  assert.equal(report.current.annualBenefit, -1250);
+  assert.equal(report.current.netPresentValue, -56250);
+  assert.ok(report.below.netPresentValue < 0);
+  verifyEvidence(report);
+  const outside = buildCarbonPriceBreakEven({ annualSavings: -5001 });
+  assert.equal(outside.status, "not_reached");
+  assert.equal(outside.upperEndpoint.netPresentValue, -5);
+  assert.equal(outside.threshold, null);
+  verifyEvidence(outside);
+});
+
+test("negative operating effects preserve no-response and undefined endpoint reasons", () => {
+  const noResponse = buildCarbonPriceBreakEven({ annualSavings: -60,
+    annualTonnes: 0, investment: 0, horizonYears: 2, discountRate: 100 });
+  assert.equal(noResponse.status, "no_response");
+  assert.equal(noResponse.lowerEndpoint.annualBenefit, -60);
+  assert.equal(noResponse.lowerEndpoint.netPresentValue, -45);
+  assert.equal(noResponse.upperEndpoint.netPresentValue, -45);
+  verifyEvidence(noResponse);
+  const tiny = buildCarbonPriceBreakEven({ annualSavings: -Number.MIN_VALUE,
+    annualTonnes: 0, investment: 0, horizonYears: 2, discountRate: 100 });
+  assert.equal(tiny.status, "undefined");
+  assert.equal(tiny.reason, "undefined_at_lower_bound");
+  assert.equal(tiny.lowerEndpoint.annualBenefit, -Number.MIN_VALUE);
+  assert.equal(tiny.lowerEndpoint.netPresentValue, null);
+  assert.equal(tiny.threshold, null);
+  verifyEvidence(tiny);
+});

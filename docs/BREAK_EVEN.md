@@ -1,17 +1,17 @@
 # Investment break-even carbon price
 
-Version 1.7.0 adds **What price covers the investment?** inside the business lab's existing **Explore carbon prices** disclosure. It asks whether discounted year-end cash benefits cover the upfront investment within the supported 0–200 illustrative USD/t CO2e range. Only carbon price varies. The other eight normalized business inputs stay fixed, including avoided emissions, operating savings, analysis period and real discount rate.
+Version 1.7.0 adds **What price covers the investment?** inside the business lab's existing **Explore carbon prices** disclosure. It asks whether discounted year-end net cash flows cover the upfront investment within the supported 0–200 illustrative USD/t CO2e range. Only carbon price varies. The other eight normalized business inputs stay fixed, including avoided emissions, signed operating change, analysis period and real discount rate.
 
-The estimate is hypothetical. It is not an observed market price, forecast, recommended carbon price, investment recommendation or a complete appraisal. No new data, rates or policy assumptions are introduced. The [investment guide](INVESTMENT.md) retains all timing and omission details: one investment at year zero, constant year-end benefits, no inflation, financing, income taxes, replacements or salvage value.
+The estimate is hypothetical. It is not an observed market price, forecast, recommended carbon price, investment recommendation or a complete appraisal. No new data, rates or policy assumptions are introduced. The [investment guide](INVESTMENT.md) retains all timing and omission details: one investment at year zero, constant signed year-end net cash flows, no inflation, financing, income taxes, replacements or salvage value.
 
 ## Read the result
 
 | Result | Meaning |
 | --- | --- |
-| Already covered at $0 | Operating savings alone produce a nonnegative modeled NPV at zero carbon price. This is not necessarily equality with the upfront investment. |
+| Already covered at $0 | The operating change alone produces a nonnegative modeled NPV at zero carbon price. This is not necessarily equality with the upfront investment. |
 | About $… / t CO2e | A numerical negative/nonnegative NPV boundary was found inside the supported range. The displayed price is rounded; it is an approximate estimate, not an exact mathematical root. |
 | Not reached by $200 / t CO2e | NPV is still negative at 200. No higher price is inferred or offered as an input. |
-| Price cannot close the gap | Modeled avoided emissions are zero and savings do not cover the investment; changing price contributes no modeled cash benefit. |
+| Price cannot close the gap | Modeled avoided emissions are zero, so changing price contributes no modeled cash benefit. The yearly operating change leaves modeled NPV negative over the selected period and real discount rate. |
 | Break-even price not defined | A required evaluation was undefined, or the bounded search did not complete. No estimate is invented. Available evidence remains in the export. |
 
 The result updates with valid edits, saved-case loads and shared links. An invalid draft keeps the previous valid results with the app's existing notice and disables sensitivity export. There are no additional form inputs, saved fields, URL parameters or storage migrations. The disclosure's existing keyboard behavior and tab-local open state are preserved.
@@ -20,7 +20,7 @@ The result updates with valid edits, saved-case loads and shared links. An inval
 
 ## Arithmetic and independent examples
 
-Let `A` be modeled annual avoided tonnes, `S` annual savings excluding carbon charges, `I` upfront investment and `D = sum((1 + r)^(-t), t = 1..N)` for the selected period and real rate. In real arithmetic:
+Let `A` be modeled annual avoided tonnes, `S` signed annual operating change excluding carbon charges, `I` upfront investment and `D = sum((1 + r)^(-t), t = 1..N)` for the selected period and real rate. In real arithmetic:
 
 ```text
 NPV(p) = (S + A × p) × D − I

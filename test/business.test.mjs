@@ -33,7 +33,7 @@ test("business default is an independently calculated annual cash-flow compariso
 test("incremental annual benefit equals the operating cash-surplus difference", () => {
   for (const carbonPrice of [0, 50, 200]) {
     for (const reductionPercent of [0, 30, 100]) {
-      for (const annualSavings of [0, 12000, 100000]) {
+      for (const annualSavings of [-100000, -3750, 0, 12000, 100000]) {
         const s = calculateBusiness({
           carbonPrice,
           reductionPercent,
@@ -145,7 +145,7 @@ test("strict input validation rejects coercion, non-finite values and all out-of
     ["investment", 1e12],
     ["annualSavings", 1e12],
   ]) {
-    assert.throws(() => calculateBusiness({ [key]: -1 }), RangeError);
+    assert.throws(() => calculateBusiness({ [key]: key === "annualSavings" ? -1e12 - 1 : -1 }), RangeError);
     assert.throws(() => calculateBusiness({ [key]: upper + 1 }), RangeError);
     assert.doesNotThrow(() => calculateBusiness({ [key]: 0 }));
     assert.doesNotThrow(() => calculateBusiness({ [key]: upper }));
@@ -168,7 +168,7 @@ test("business CSV exports units and explicit undefined payback/margins", () => 
   assert.match(csv, /Baseline emissions \(tonnes CO2e\/year\),250/);
   assert.match(
     csv,
-    /Annual operating savings excluding carbon charge \(USD\/year\),0/,
+    /Annual operating change: savings \(\+\) or added costs \(-\) excluding carbon charge \(USD\/year\),0/,
   );
   assert.match(csv, /Simple payback \(years\),Not defined/);
   assert.match(csv, /Baseline operating cash margin \(percent\),Not defined/);
@@ -289,4 +289,59 @@ test("small and nearly full reductions cannot produce emissions or charges above
       }
     }
   }
+});
+
+test("added operating costs remain signed even when carbon charges are avoided", () => {
+  const result = calculateBusiness({ annualSavings: -5000 });
+  assert.equal(result.input.annualSavings, -5000);
+  assert.equal(result.avoidedCarbonCost, 3750);
+  assert.equal(result.baselineProfit, 187500);
+  assert.equal(result.futureProfit, 186250);
+  assert.equal(result.annualBenefit, -1250);
+  assert.equal(result.yearOneNetBenefit, -51250);
+  assert.equal(result.paybackYears, null);
+  assert.equal(result.presentValueBenefits, -6250);
+  assert.equal(result.netPresentValue, -56250);
+  assert.equal(result.undiscountedNetBenefit, -56250);
+  assert.equal(calculateBusiness({ annualSavings: -5000, investment: 0 }).paybackYears, null);
+  const smallerCost = calculateBusiness({ annualSavings: -1000 });
+  assert.equal(smallerCost.annualBenefit, 2750);
+  assert.equal(smallerCost.paybackYears, 50000 / 2750);
+});
+
+test("added costs can exactly offset avoided carbon charges without inventing payback", () => {
+  for (const investment of [0, 50000]) {
+    const result = calculateBusiness({ annualSavings: -3750, investment });
+    assert.equal(result.annualBenefit, 0);
+    assert.equal(result.futureProfit, result.baselineProfit);
+    assert.equal(result.paybackYears, null);
+    assert.equal(result.presentValueBenefits, 0);
+    assert.equal(result.netPresentValue, investment === 0 ? 0 : -50000);
+  }
+});
+
+test("the negative operating-change endpoint is accepted but costs below it are rejected", () => {
+  const result = calculateBusiness({ annualSavings: -1e12, carbonPrice: 0 });
+  assert.equal(result.annualBenefit, -1e12);
+  assert.equal(result.input.annualSavings, -1e12);
+  assert.equal(result.paybackYears, null);
+  assert.ok(Number.isFinite(result.netPresentValue));
+  assert.throws(() => calculateBusiness({ annualSavings: -1e12 - 1 }), RangeError);
+  assert.equal(calculateBusiness({ annualSavings: -Number.MIN_VALUE, carbonPrice: 0 }).annualBenefit,
+    -Number.MIN_VALUE);
+});
+
+test("business CSV preserves added costs and losses with explicit sign interpretation", () => {
+  const result = calculateBusiness({ annualSavings: -5000 });
+  const rows = businessToCSV(result).trimEnd().split("\r\n").map(row => row.split(","));
+  const value = label => rows.find(row => row[0] === label)?.[1];
+  assert.equal(value("Annual operating change: savings (+) or added costs (-) excluding carbon charge (USD/year)"), "-5000");
+  assert.equal(value("Annual net cash effect (USD/year)"), "-1250");
+  assert.equal(value("Present value of year-end net cash flows (USD at year zero)"), "-6250");
+  assert.equal(value("Net present value over selected period (USD at year zero)"), "-56250");
+  assert.equal(value("Simple payback (years)"), "Not defined");
+  assert.match(value("Operating change sign"), /Positive means recurring operating savings; negative means added recurring operating costs/);
+  assert.match(value("Not defined"), /Payback requires a positive annual net cash effect/);
+  const ledgerStart = rows.findIndex(row => row[0] === "Year");
+  assert.ok(rows.slice(ledgerStart + 2).every(row => row[1] === "-1250" && row[3] === "-1250"));
 });

@@ -288,7 +288,7 @@ test("sensitivity delegates strict type, range and integral-horizon validation",
   for (const [key, upper] of [["revenue", 1e12], ["operatingCost", 1e12],
     ["annualTonnes", 1e9], ["carbonPrice", 200], ["reductionPercent", 100],
     ["investment", 1e12], ["annualSavings", 1e12], ["discountRate", 100]]) {
-    assert.throws(() => buildCarbonPriceSensitivity({[key]: -Number.MIN_VALUE}), RangeError);
+    assert.throws(() => buildCarbonPriceSensitivity({[key]: key === "annualSavings" ? -1e12 - 1 : -Number.MIN_VALUE}), RangeError);
     assert.throws(() => buildCarbonPriceSensitivity({[key]: upper + 1}), RangeError);
   }
   for (const horizonYears of [0, -1, 1.5, 30.1, 31]) {
@@ -317,7 +317,7 @@ test("CSV states scope, all nine original inputs, grid selection and current-mar
     ["Current input carbon price (USD/tonne CO2e)", "60.25"],
     ["Assumed emissions reduction (percent)", "20"],
     ["Upfront investment (USD)", "100"],
-    ["Annual operating savings excluding carbon charge (USD/year)", "10"],
+    ["Annual operating change: savings (+) or added costs (-) excluding carbon charge (USD/year)", "10"],
     ["Analysis period (years)", "2"],
     ["Annual real discount rate (percent)", "100"],
   ]) assert.equal(value(label), expected);
@@ -351,7 +351,7 @@ test("CSV preserves exact custom-price, tiny input and negative NPV tokens witho
   assert.equal(custom.ledgers.length, 21);
   const current = custom.summaries.find((row) => row[1] === "true");
   assert.equal(current[0], "60.25");
-  assert.equal(current[custom.summaryHeader.indexOf("Annual cash benefit (USD/year)")], "130.5");
+  assert.equal(current[custom.summaryHeader.indexOf("Annual net cash effect (USD/year)")], "130.5");
   assert.equal(current[custom.summaryHeader.indexOf("Net present value over selected period (USD at year zero)")], "-2.125");
   const tiny = csvTables(buildCarbonPriceSensitivity({...INPUT, annualTonnes: 0,
     carbonPrice: Number.MIN_VALUE, annualSavings: 100, investment: 100,
@@ -369,7 +369,7 @@ test("CSV keeps null distinct from exact zero and tiny undiscounted cash flows",
   for (const row of summaries) {
     assert.equal(row[at("Simple payback (years)")], "0");
     assert.equal(row[at("Baseline operating cash margin (percent)")], "Not defined");
-    assert.equal(row[at("Present value of year-end benefits (USD at year zero)")], "Not defined");
+    assert.equal(row[at("Present value of year-end net cash flows (USD at year zero)")], "Not defined");
     assert.equal(row[at("Net present value over selected period (USD at year zero)")], "Not defined");
     assert.equal(row[at("Undiscounted net cash flow over selected period (USD)")], "1.5e-323");
   }
@@ -485,4 +485,56 @@ test("break-even CSV distinguishes covered, no-response, out-of-range and undefi
     }
     assert.doesNotMatch(sensitivityToCSV({input}), /NaN|Infinity|undefined,/);
   }
+});
+
+test("price sensitivity carries added operating costs through negative, zero and positive net effects", () => {
+  const report = buildCarbonPriceSensitivity({ ...INPUT, annualSavings: -60, carbonPrice: 30 });
+  // Two tonnes avoided; net effect=-60+2p. Two-year PV factor=3/4.
+  const expected = [
+    [0, -60, -45, -145, -220],
+    [25, -10, -7.5, -107.5, -120],
+    [30, 0, 0, -100, -100],
+    [50, 40, 30, -70, -20],
+    [100, 140, 105, 5, 180],
+    [150, 240, 180, 80, 380],
+    [200, 340, 255, 155, 580],
+  ];
+  for (const [index, [price, annual, pv, npv, total]] of expected.entries()) {
+    const trial = report.rows[index];
+    assert.equal(trial.carbonPrice, price);
+    assert.equal(trial.isCurrent, price === 30);
+    assert.equal(trial.scenario.input.annualSavings, -60);
+    assert.equal(trial.scenario.annualBenefit, annual);
+    assert.equal(trial.scenario.presentValueBenefits, pv);
+    assert.equal(trial.scenario.netPresentValue, npv);
+    assert.equal(trial.scenario.undiscountedNetBenefit, total);
+    assert.equal(trial.scenario.paybackYears, annual > 0 ? 100 / annual : null);
+  }
+  const tables = csvTables(report);
+  assert.equal(tables.rows.find(row => row[0] === "Annual operating change: savings (+) or added costs (-) excluding carbon charge (USD/year)")[1], "-60");
+  assert.match(tables.rows.find(row => row[0] === "Operating change sign")[1], /negative means added recurring operating costs/);
+  const annualIndex = tables.summaryHeader.indexOf("Annual net cash effect (USD/year)");
+  const npvIndex = tables.summaryHeader.indexOf("Net present value over selected period (USD at year zero)");
+  assert.deepEqual(tables.summaries.map(row => [Number(row[0]), Number(row[annualIndex]), Number(row[npvIndex])]),
+    expected.map(([price, annual, , npv]) => [price, annual, npv]));
+  assert.equal(tables.ledgers.length, 21);
+  assert.deepEqual(tables.ledgers[1], ["0", "false", "1", "-60", "0.5", "-30", "-160", "-130"]);
+});
+
+test("negative discounted underflow remains undefined in every trial and CSV ledger", () => {
+  const report = buildCarbonPriceSensitivity({ ...INPUT, annualTonnes: 0,
+    annualSavings: -Number.MIN_VALUE, investment: 0, horizonYears: 3 });
+  for (const { scenario } of report.rows) {
+    assert.equal(scenario.paybackYears, null);
+    assert.equal(scenario.annualBenefit, -Number.MIN_VALUE);
+    assert.equal(scenario.presentValueBenefits, null);
+    assert.equal(scenario.netPresentValue, null);
+    assert.equal(scenario.undiscountedNetBenefit, -Number.MIN_VALUE * 3);
+  }
+  const tables = csvTables(report);
+  const pvIndex = tables.summaryHeader.indexOf("Present value of year-end net cash flows (USD at year zero)");
+  assert.ok(tables.summaries.every(row => row[pvIndex] === "Not defined"));
+  assert.deepEqual(tables.ledgers[1], ["0", "false", "1", "-5e-324", "0.5", "Not defined", "-5e-324", "Not defined"]);
+  assert.equal(report.breakEven.status, "undefined");
+  assert.equal(report.breakEven.reason, "undefined_at_lower_bound");
 });

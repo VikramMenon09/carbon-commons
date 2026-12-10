@@ -1,4 +1,4 @@
-/** Self-contained, exact-data reports from the unchanged scenario models. */
+/** Self-contained, exact-data reports from validated scenario inputs. */
 import { calculateBusiness } from "./business.js";
 import { calculateScenario, HOUSEHOLDS } from "./model.js";
 import { buildHash } from "./state.js";
@@ -36,7 +36,7 @@ const BUSINESS_INPUTS = [
   ["carbonPrice", "Carbon price (USD/tonne CO2e)"],
   ["reductionPercent", "Assumed emissions reduction (percent)"],
   ["investment", "Upfront investment (USD)"],
-  ["annualSavings", "Annual operating savings excluding carbon charge (USD/year)"],
+  ["annualSavings", "Annual operating change: savings (+) or added costs (-) excluding carbon charge (USD/year)"],
   ["horizonYears", "Analysis period (years)"],
   ["discountRate", "Annual real discount rate (percent)"],
 ];
@@ -48,12 +48,12 @@ const BUSINESS_OUTCOMES = [
   ["avoidedCarbonCost", "Avoided carbon charge (USD/year)"],
   ["baselineProfit", "Baseline operating cash surplus before income tax (USD/year)"],
   ["futureProfit", "Scenario operating cash surplus before income tax (USD/year)"],
-  ["annualBenefit", "Annual cash benefit (USD/year)"],
+  ["annualBenefit", "Annual net cash effect (USD/year)"],
   ["paybackYears", "Simple payback (years)"],
   ["yearOneNetBenefit", "Year-one incremental cash flow after investment (USD)"],
   ["baselineMargin", "Baseline operating cash margin (percent)"],
   ["futureMargin", "Scenario operating cash margin (percent)"],
-  ["presentValueBenefits", "Present value of year-end benefits (USD at year zero)"],
+  ["presentValueBenefits", "Present value of year-end net cash flows (USD at year zero)"],
   ["netPresentValue", "Net present value over selected period (USD at year zero)"],
   ["undiscountedNetBenefit", "Undiscounted net cash flow over selected period (USD)"],
 ];
@@ -109,8 +109,9 @@ const fieldRows = (fields, values) => fields.map(([key, label]) => [label, value
 function businessBody(result) {
   return `<section aria-labelledby="scope-heading">
 <h2 id="scope-heading">Scope and timing</h2>
-<p>Annual operating cash flow is before income tax. The investment occurs at year zero, followed by constant annual benefits at each year end over the selected analysis period. The user-chosen discount rate is a real annual rate; no rate or asset life is recommended.</p>
-<p>Revenue and other operating costs stay fixed. This simplified scenario excludes inflation, financing, income taxes, salvage value, replacements and implementation risk. Simple payback ignores discounting and is separate from net present value.</p>
+<p>Annual operating cash flow is before income tax. The investment occurs at year zero, followed by constant signed net cash flows at each year end over the selected analysis period. The user-chosen discount rate is a real annual rate; no rate or asset life is recommended.</p>
+<p>The operating-change input is positive for savings and negative for added recurring costs, excluding carbon charges. Adding the avoided carbon charge gives the annual net cash effect; a negative result is retained as a loss. Simple payback is not defined when that net effect is zero or negative, even with zero upfront cost.</p>
+<p>Revenue and the baseline operating-cost input stay fixed. This simplified scenario excludes inflation, financing, income taxes, salvage value, replacements and implementation risk. Simple payback ignores discounting and is separate from net present value.</p>
 </section>
 <section aria-labelledby="inputs-heading">
 <h2 id="inputs-heading">Assumptions</h2>
@@ -122,7 +123,7 @@ ${tableHTML("business-outcomes", "Business outcomes — exact values", ["Outcome
 </section>
 <section aria-labelledby="cash-flows-heading">
 <h2 id="cash-flows-heading">Complete investment ledger</h2>
-<p>Year zero contains the upfront investment. Later rows contain year-end benefits. Cumulative values include the upfront investment exactly once.</p>
+<p>Year zero contains the upfront investment. Later rows contain signed year-end net cash flows. Cumulative values include the upfront investment exactly once. A nonzero discounted flow too small for the calculation to represent stays Not defined, together with its dependent present-value totals; zero remains a defined value.</p>
 ${tableHTML("business-cash-flows", "Annual cash flows — every year from zero through the selected period", CASH_FLOW_COLUMNS.map(([, label]) => label), result.cashFlows.map((row) => CASH_FLOW_COLUMNS.map(([key]) => row[key])), true)}
 </section>`;
 }
@@ -246,7 +247,7 @@ a { color: #294f39; text-underline-offset: .15em; overflow-wrap: anywhere; }
 </header>
 <aside class="report-notes" aria-label="Units, precision and printing">
 <p>Money is illustrative constant USD with no calendar-year calibration, inflation adjustment or exchange-rate conversion. Operating and household quantities are annual. CO2e means carbon dioxide equivalent.</p>
-<p>Every data table retains the model's exact round-trip decimal values, including scientific notation. <strong>Not defined</strong> means no finite representable value; it is distinct from zero. Minor accounting differences can reflect floating-point precision.</p>
+<p>Every data table retains the model's exact round-trip decimal values, including scientific notation. <strong>Not defined</strong> means ${mode === "business" ? "simple payback lacks a positive annual net cash effect, or a calculated value is not finitely representable" : "no finite representable value"}; it is distinct from zero. Minor accounting differences can reflect floating-point precision.</p>
 <p>This self-contained report opens offline. Use your browser's Print command to print it or save a PDF. Wide tables can be scrolled horizontally by keyboard when focused.</p>
 </aside>
 ${mode === "business" ? businessBody(result) : policyBody(result)}

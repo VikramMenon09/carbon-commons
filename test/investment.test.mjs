@@ -167,7 +167,7 @@ test("an unrepresentable positive yearly PV makes only dependent discounted valu
 });
 
 test("boundary inputs produce finite ledger numbers or explicit null and respect discount order", () => {
-  for (const annualSavings of [0, Number.MIN_VALUE, 1e-300, 1, 1e12]) {
+  for (const annualSavings of [-1e12, -1, -1e-300, -Number.MIN_VALUE, 0, Number.MIN_VALUE, 1e-300, 1, 1e12]) {
     for (const investment of [0, Number.MIN_VALUE, 1e12]) {
       for (const discountRate of [0, Number.MIN_VALUE, 1e-16, 1e-6, 1, 100]) {
         const result = business({annualSavings, investment, discountRate, horizonYears: 30});
@@ -176,7 +176,10 @@ test("boundary inputs produce finite ledger numbers or explicit null and respect
             assert.ok(row[key] === null || Number.isFinite(row[key]), `${key} must be finite or null`);
           }
           assert.ok(row.discountFactor > 0 && row.discountFactor <= 1);
-          if (row.year > 0 && row.presentValue !== null) assert.ok(row.presentValue <= annualSavings);
+          if (row.year > 0 && row.presentValue !== null) {
+            assert.ok(Math.abs(row.presentValue) <= Math.abs(annualSavings));
+            assert.equal(Math.sign(row.presentValue), Math.sign(annualSavings));
+          }
         }
         assert.equal(result.netPresentValue, result.cashFlows.at(-1).cumulativePresentValue);
         assert.equal(result.undiscountedNetBenefit, result.cashFlows.at(-1).cumulativeCashFlow);
@@ -197,7 +200,7 @@ test("investment CSV contains all assumptions and every year at round-trip numer
     const field = (label) => rows.find((row) => row[0] === label)?.[1];
     assert.equal(Number(field("Analysis period (years)")), result.input.horizonYears);
     assert.equal(Number(field("Annual real discount rate (percent)")), result.input.discountRate);
-    assert.match(field("Timing"), /year zero; constant annual benefits at each year end/);
+    assert.match(field("Timing"), /year zero; constant annual net cash flows at each year end/);
     assert.match(field("Currency"), /constant USD/);
     assert.match(field("Exclusions"), /No inflation; salvage value; replacement costs; financing or income taxes/);
     const header = rows.findIndex((row) => row[0] === "Year");
@@ -223,4 +226,49 @@ test("CSV recomputes edited investment outputs and ledger without mutating valid
   assert.equal(calculateBusiness().cashFlows.length, 6);
   result.input.horizonYears = 1.5;
   assert.throws(() => businessToCSV(result), RangeError);
+});
+
+test("two negative year-end flows retain their sign when discounted", () => {
+  const result = business({ annualSavings: -60 });
+  assert.equal(result.presentValueBenefits, -45);
+  assert.equal(result.netPresentValue, -145);
+  assert.equal(result.undiscountedNetBenefit, -220);
+  assert.equal(result.paybackYears, null);
+  assert.deepEqual(result.cashFlows, [
+    { year: 0, cashFlow: -100, discountFactor: 1, presentValue: -100,
+      cumulativeCashFlow: -100, cumulativePresentValue: -100 },
+    { year: 1, cashFlow: -60, discountFactor: 0.5, presentValue: -30,
+      cumulativeCashFlow: -160, cumulativePresentValue: -130 },
+    { year: 2, cashFlow: -60, discountFactor: 0.25, presentValue: -15,
+      cumulativeCashFlow: -220, cumulativePresentValue: -145 },
+  ]);
+  const zeroRate = business({ annualSavings: -60, discountRate: 0 });
+  assert.equal(zeroRate.netPresentValue, -220);
+  const maximum = business({ annualSavings: -1e12, investment: 1e12,
+    discountRate: 0, horizonYears: 30 });
+  assert.equal(maximum.presentValueBenefits, -30e12);
+  assert.equal(maximum.netPresentValue, -31e12);
+});
+
+test("negative discounted underflow preserves undefined PVs and signed undiscounted flows", () => {
+  const result = business({ annualSavings: -Number.MIN_VALUE, investment: 0, horizonYears: 3 });
+  assert.equal(result.annualBenefit, -Number.MIN_VALUE);
+  assert.equal(result.paybackYears, null);
+  assert.equal(result.presentValueBenefits, null);
+  assert.equal(result.netPresentValue, null);
+  assert.equal(result.undiscountedNetBenefit, -Number.MIN_VALUE * 3);
+  assert.deepEqual(result.cashFlows.map(row => row.presentValue), [0, null, null, null]);
+  assert.deepEqual(result.cashFlows.map(row => row.cumulativePresentValue), [0, null, null, null]);
+  assert.deepEqual(result.cashFlows.map(row => row.cumulativeCashFlow), [0, -Number.MIN_VALUE,
+    -Number.MIN_VALUE * 2, -Number.MIN_VALUE * 3]);
+  const gradual = business({ annualSavings: -Number.MIN_VALUE * 4, investment: 0, horizonYears: 4 });
+  assert.deepEqual(gradual.cashFlows.map(row => row.presentValue),
+    [0, -Number.MIN_VALUE * 2, -Number.MIN_VALUE, null, null]);
+  assert.equal(gradual.cashFlows[2].cumulativePresentValue, -Number.MIN_VALUE * 3);
+  assert.equal(gradual.cashFlows[3].cumulativePresentValue, null);
+  const noDiscount = business({ annualSavings: -Number.MIN_VALUE, investment: 0,
+    horizonYears: 3, discountRate: 0 });
+  assert.equal(noDiscount.presentValueBenefits, -Number.MIN_VALUE * 3);
+  assert.equal(noDiscount.netPresentValue, -Number.MIN_VALUE * 3);
+  assert.match(businessToCSV(result), /1,-5e-324,0\.5,Not defined,-5e-324,Not defined\r\n/);
 });

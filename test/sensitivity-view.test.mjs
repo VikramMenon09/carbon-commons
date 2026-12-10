@@ -86,3 +86,23 @@ test("break-even summary distinguishes no required price, no response, unsupport
   assert.match(tiny, /About \$1\.00e-12/);
   assert.doesNotMatch(tiny, /About \$0(?:\s|\.00)/);
 });
+
+test("added operating costs show losses and the supported upper-end recovery price", () => {
+  const html = sensitivityMarkup(buildCarbonPriceSensitivity({ annualSavings: -5000 }));
+  assert.match(html, /Annual net cash effect/);
+  assert.match(html, /simple payback lacks a positive yearly net cash effect, or a calculated value is not finitely representable/);
+  assert.match(html, /emissions and operating change, stay fixed/);
+  assert.match(html, /About \$200 \/ t CO₂e/);
+  assert.match(html, /<th scope="row">0<\/th><td>-\$5,000<\/td>/);
+  assert.match(html, /<td>-\$1,250<\/td><td class="negative">−\$56,250<\/td><td>Not defined<\/td>/);
+  assert.match(html, /<th scope="row">200<\/th><td>\$10,000<\/td><td class="">\$0<\/td><td>5<\/td>/);
+});
+
+
+test("no-response loss explains negative NPV even with zero initial investment", () => {
+  const html = sensitivityMarkup(buildCarbonPriceSensitivity({
+    annualSavings: -60, annualTonnes: 0, investment: 0,
+  }));
+  assert.match(html, /Price cannot close the gap/);
+  assert.match(html, /yearly operating change leaves modeled NPV negative/);
+});

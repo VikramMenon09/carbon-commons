@@ -87,3 +87,31 @@ test("investment detail starts collapsed without hiding the chosen assumptions o
   const missing = investmentMarkup(calculateBusiness({ carbonPrice: 0, annualSavings: Number.MIN_VALUE, discountRate: 100 }));
   assert.ok(missing.indexOf('too small for this calculation to represent') < missing.indexOf('<details'));
 });
+
+test("recurring operating losses remain signed in the summary, ledger and chart", () => {
+  const html = investmentMarkup(calculateBusiness({
+    carbonPrice: 0, annualSavings: -60, investment: 100, horizonYears: 2, discountRate: 100,
+  }), true);
+  assert.match(html, /data-investment-result="npv">−\$145</);
+  assert.match(html, /data-investment-result="pv">-\$45</);
+  assert.match(html, /data-investment-result="undiscounted">−\$220</);
+  assert.match(html, /<td>−\$60<\/td><td>0\.5<\/td><td>−\$30<\/td>/);
+  assert.match(html, /<td>−\$60<\/td><td>0\.25<\/td><td>−\$15<\/td>/);
+  assert.match(html, /Present value of year-end net cash flows/);
+  assert.match(html, /net cash flows occur at each year end/);
+  assert.doesNotMatch(html, /NaN|Infinity|undefined/);
+  const paths = [...html.matchAll(/<path d="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(paths.length, 2);
+  assert.notEqual(paths[0], paths[1]);
+});
+
+test("negative discounted underflow is explained without erasing the undiscounted loss", () => {
+  const html = investmentMarkup(calculateBusiness({
+    carbonPrice: 0, annualSavings: -Number.MIN_VALUE, investment: 0,
+    discountRate: 100, horizonYears: 2,
+  }));
+  assert.match(html, /data-investment-result="npv">Not defined</);
+  assert.match(html, /A nonzero discounted amount is too small/);
+  assert.match(html, /−\$4\.9e-324/);
+  assert.doesNotMatch(html, /NaN|Infinity|undefined|A positive discounted/);
+});

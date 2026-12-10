@@ -128,6 +128,53 @@ test("business comparisons retain distinct periods and rates in summaries and CS
   assert.match(comparisonToCSV("business", records), /netPresentValue[^\r\n]*,Not defined,Not defined,80,Not defined/);
 });
 
+test("added operating costs compare negative, zero and positive net effects without changing their signs", () => {
+  // Each case avoids 75 tonnes at USD 50: USD 3,750 offsets its recurring cost.
+  const records = [
+    saved("business", "loss", { annualSavings: -5000 }),
+    saved("business", "zero", { annualSavings: -3750 }),
+    saved("business", "gain", { annualSavings: -1000 }),
+  ];
+  const rows = rowMap(buildComparison("business", records, "zero"));
+  assert.deepEqual(rows.get("input.annualSavings").values, [-5000, -3750, -1000]);
+  assert.deepEqual(rows.get("input.annualSavings").deltas, [-1250, 0, 2750]);
+  assert.equal(rows.get("input.annualSavings").unit, "USD/year");
+  assert.deepEqual(rows.get("annualBenefit").values, [-1250, 0, 2750]);
+  assert.deepEqual(rows.get("annualBenefit").deltas, [-1250, 0, 2750]);
+  assert.deepEqual(rows.get("presentValueBenefits").values, [-6250, 0, 13750]);
+  assert.deepEqual(rows.get("netPresentValue").values, [-56250, -50000, -36250]);
+  assert.deepEqual(rows.get("netPresentValue").deltas, [-6250, 0, 13750]);
+  assert.deepEqual(rows.get("paybackYears").values, [null, null, 200 / 11]);
+  assert.deepEqual(rows.get("paybackYears").deltas, [null, null, null]);
+  const csv = parseCSV(comparisonToCSV("business", records, "zero"));
+  const input = csv.find(([key]) => key === "input.annualSavings");
+  assert.equal(input[1], "Annual operating change: savings (+) or added costs (-) excluding carbon charge");
+  assert.equal(input[3], "USD/year");
+  assert.deepEqual(input.slice(5), ["-5000", "-1250", "-3750", "0", "-1000", "2750"]);
+  assert.deepEqual(csv.find(([key]) => key === "annualBenefit").slice(5), ["-1250", "-1250", "0", "0", "2750", "2750"]);
+  assert.deepEqual(csv.find(([key]) => key === "paybackYears").slice(5), ["Not defined", "Not defined", "Not defined", "Not defined", String(200 / 11), "Not defined"]);
+  assert.match(csv.find(([key]) => key === "Operating change")[1], /negative means added recurring costs/);
+  assert.match(csv.find(([key]) => key === "Not defined")[1], /payback needs a positive annual net cash effect/);
+});
+
+test("comparisons retain negative subnormal cash flows while underflowed present values stay undefined", () => {
+  const records = [-Number.MIN_VALUE, 0, Number.MIN_VALUE].map((annualSavings, index) => saved("business", `tiny-${index}`, {
+    annualSavings, investment: 0, carbonPrice: 0, horizonYears: 2, discountRate: 100,
+  }));
+  const rows = rowMap(buildComparison("business", records, "tiny-1"));
+  assert.deepEqual(rows.get("annualBenefit").values, [-Number.MIN_VALUE, 0, Number.MIN_VALUE]);
+  assert.deepEqual(rows.get("annualBenefit").deltas, [-Number.MIN_VALUE, 0, Number.MIN_VALUE]);
+  for (const key of ["presentValueBenefits", "netPresentValue"]) {
+    assert.deepEqual(rows.get(key).values, [null, 0, null]);
+    assert.deepEqual(rows.get(key).deltas, [null, 0, null]);
+  }
+  assert.deepEqual(rows.get("undiscountedNetBenefit").values, [-1e-323, 0, 1e-323]);
+  const csv = parseCSV(comparisonToCSV("business", records, "tiny-1"));
+  assert.deepEqual(csv.find(([key]) => key === "netPresentValue").slice(5), ["Not defined", "Not defined", "0", "0", "Not defined", "Not defined"]);
+  assert.deepEqual(csv.find(([key]) => key === "input.annualSavings").slice(5), ["-5e-324", "-5e-324", "0", "0", "5e-324", "5e-324"]);
+  assert.match(csv.find(([key]) => key === "Not defined")[1], /nonzero discounted amount/);
+});
+
 test("business comparison has all independently calculated inputs, outputs and signed differences", () => {
   const comparison = buildComparison("business", businessCases());
   const rows = rowMap(comparison);
@@ -339,7 +386,7 @@ test("all saved inputs must be complete finite numbers within existing model bou
           NaN,
           Infinity,
           -Infinity,
-          -1,
+          mode === "business" && key === "annualSavings" ? -1e12 - 1 : -1,
           1e13,
         ]) {
           const invalid = saved(mode, "invalid", { [key]: value });

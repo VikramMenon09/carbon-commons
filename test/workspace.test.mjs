@@ -28,6 +28,50 @@ function memoryStorage(initial = null) {
   };
 }
 
+test("working and imported operating costs retain their sign and distinguish costs from equal savings", () => {
+  const storage = memoryStorage(JSON.stringify(freshState()));
+  const workspace = createWorkspace(storage);
+  const input = { ...workspace.state.business, annualSavings: -5000 };
+  assert.equal(workspace.updateScenario("business", input), true);
+  assert.deepEqual(workspace.saveScenario("business", input, "cost"), { outcome: "saved", persisted: true });
+  const records = [
+    { mode: "business", name: "Same added cost", input: { ...input } },
+    { mode: "business", name: "Savings instead", input: { ...input, annualSavings: 5000 } },
+    { mode: "business", name: "Tiny added cost", input: { ...input, annualSavings: -Number.MIN_VALUE } },
+  ];
+  assert.equal(workspace.previewScenarioImport(records).added, 2);
+  assert.equal(workspace.previewScenarioImport(records).skipped, 1);
+  let ids = 0;
+  const imported = workspace.importScenarios(records, () => `imported-${++ids}`, "business");
+  assert.equal(imported.outcome, "ready");
+  assert.equal(imported.persisted, true);
+  assert.equal(imported.added, 2);
+  assert.equal(imported.skipped, 1);
+  assert.equal(ids, 2);
+  assert.deepEqual(workspace.state.business, input, "Import keeps the current working case");
+  assert.deepEqual(workspace.state.saved.map((item) => item.input.annualSavings), [-5000, 5000, -Number.MIN_VALUE]);
+  const restored = createWorkspace(storage);
+  assert.equal(restored.requiresRecovery, false);
+  assert.deepEqual(restored.state, workspace.state);
+  assert.deepEqual(restored.state.policy, freshState().policy);
+});
+
+test("below-minimum operating costs cannot change a workspace or write browser storage", () => {
+  const storage = memoryStorage(JSON.stringify(freshState()));
+  const workspace = createWorkspace(storage);
+  const input = { ...workspace.state.business, annualSavings: -1e12 - 1 };
+  const records = [{ mode: "business", name: "Out of range", input }];
+  const original = structuredClone(workspace.state);
+  const raw = storage.raw;
+  assert.throws(() => workspace.updateScenario("business", input));
+  assert.throws(() => workspace.saveScenario("business", input, "invalid"));
+  assert.throws(() => workspace.previewScenarioImport(records));
+  assert.throws(() => workspace.importScenarios(records, () => "unused", "business"));
+  assert.deepEqual(workspace.state, original);
+  assert.equal(storage.raw, raw);
+  assert.equal(storage.writes, 0);
+});
+
 test("invalid saved data survives working edits and saved cards until explicit recovery", () => {
   const raw = "{unfinished json";
   const storage = memoryStorage(raw);
