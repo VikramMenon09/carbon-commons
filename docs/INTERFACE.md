@@ -4,7 +4,7 @@ Carbon Commons 1.4 keeps the verified models and all existing inputs while givin
 
 ## Start with the decision
 
-Choose **Business lab** or **Policy lab**, then try one of the clearly labeled hypothetical examples. In the business lab, the main controls are upfront investment, annual savings, baseline emissions, assumed reduction and carbon price. **Period and discount rate** exposes the timing inputs; its closed summary still shows the chosen years and real rate. **Business context** holds revenue and operating costs, which affect the operating cash surplus and margins but not the investment's incremental benefit.
+Choose **Business lab** or **Policy lab**, then try one of the clearly labeled hypothetical examples. In the business lab, the main controls are upfront investment, signed yearly operating change, baseline emissions, assumed reduction and carbon price. **Period and discount rate** exposes the timing inputs; its closed summary still shows the chosen years and real rate. **Business context** holds revenue and operating costs, which affect the operating cash surplus and margins but not the investment's incremental benefit.
 
 In the policy lab, price and the share returned to households stay in the main form. **Response and household size** holds the additional assumptions and summarizes their current values. The policy calculation remains separate from the business model.
 
@@ -14,7 +14,9 @@ In the policy lab, price and the share returned to households stay in the main f
 
 The single Save scenario / Export CSV / Export report / Copy scenario link toolbar sits above the report. It stays close to the result heading regardless of the number of years. It is not a sticky overlay and does not cover fields or keyboard focus.
 
-The business result leads with NPV and its period/rate. Annual cash benefit, emissions avoided and simple payback remain visible below it. **Review cash flow by year** opens the other investment totals, chart and complete year-zero-through-final-year ledger. **Annual business details** opens the operating comparison. **Explore carbon prices**, added in version 1.5, holds the other assumptions fixed and marks the current price among the illustrative trials. Version 1.7 adds a [break-even summary](BREAK_EVEN.md) within that disclosure, with an approximate price or a clear explanation of why none is reported. Its separate CSV includes the full numerical evidence and every sampled trial's annual ledger; see the [price sensitivity guide](SENSITIVITY.md). The policy table and complete saved-comparison assumptions use similar named disclosures. These evidence sections start closed; the saved comparison's outcome table remains immediately available.
+The **Yearly operating change** field states its sign convention beside the control: net savings (+) or added costs (−), excluding carbon charges. Its negative values flow through the same saved-case, share, comparison and export actions. An out-of-range value remains an invalid draft; last valid results stay visible and current-case save, share and export actions remain disabled.
+
+The business result leads with NPV and its period/rate. Annual net cash effect, emissions avoided and simple payback remain visible below it. **Review cash flow by year** opens the other investment totals, chart and complete year-zero-through-final-year ledger. **Annual business details** opens the operating comparison. **Explore carbon prices**, added in version 1.5, holds the other assumptions fixed and marks the current price among the illustrative trials. Version 1.7 adds a [break-even summary](BREAK_EVEN.md) within that disclosure, with an approximate price or a clear explanation of why none is reported. Its separate CSV includes the full numerical evidence and every sampled trial's annual ledger; see the [price sensitivity guide](SENSITIVITY.md). The policy table and complete saved-comparison assumptions use similar named disclosures. These evidence sections start closed; the saved comparison's outcome table remains immediately available.
 
 Opening detail changes only the view. Every row remains part of the model result and the same full-precision CSV. Large totals use compact display labels where needed; exports retain calculation precision. The hypothetical-input label, model limits, undefined-NPV explanation, invalid-draft notice and storage-recovery notice remain visible without opening an evidence section.
 
@@ -24,7 +26,7 @@ Disclosure choices stay in this tab while editing, loading, resetting, switching
 
 **Export report** downloads the current valid case as a readable HTML document. It opens offline with its assumptions, model version, units, interpretation limits and complete results. Use the browser's Print command to print or save a PDF. Exact table values preserve calculation precision; undefined values are labeled explicitly. The action is disabled with the other current-scenario exports while a draft is invalid. Exporting a report does not save a case or change the form. See the [report guide](SCENARIO_REPORTS.md).
 
-Saved business cards include their NPV, years and real rate as well as annual benefit and simple payback. Cases that differ only in timing are therefore distinguishable before opening the full comparison.
+Saved business cards include their NPV, years and real rate as well as annual net cash effect and simple payback. Cases that differ only in timing are therefore distinguishable before opening the full comparison.
 
 ## Presentation and accessibility
 

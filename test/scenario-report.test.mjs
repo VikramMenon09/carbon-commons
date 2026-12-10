@@ -30,7 +30,7 @@ const businessInputLabels = [
   "Carbon price (USD/tonne CO2e)",
   "Assumed emissions reduction (percent)",
   "Upfront investment (USD)",
-  "Annual operating savings excluding carbon charge (USD/year)",
+  "Annual operating change: savings (+) or added costs (-) excluding carbon charge (USD/year)",
   "Analysis period (years)",
   "Annual real discount rate (percent)",
 ];
@@ -42,12 +42,12 @@ const businessOutcomeLabels = [
   "Avoided carbon charge (USD/year)",
   "Baseline operating cash surplus before income tax (USD/year)",
   "Scenario operating cash surplus before income tax (USD/year)",
-  "Annual cash benefit (USD/year)",
+  "Annual net cash effect (USD/year)",
   "Simple payback (years)",
   "Year-one incremental cash flow after investment (USD)",
   "Baseline operating cash margin (percent)",
   "Scenario operating cash margin (percent)",
-  "Present value of year-end benefits (USD at year zero)",
+  "Present value of year-end net cash flows (USD at year zero)",
   "Net present value over selected period (USD at year zero)",
   "Undiscounted net cash flow over selected period (USD)",
 ];
@@ -145,6 +145,68 @@ test("default business report retains the documented inputs and all default outc
   ]));
 });
 
+test("offline reports retain a worked recurring-cost ledger and explain nonpositive payback", () => {
+  const input = {
+    revenue: 1000, operatingCost: 100, annualTonnes: 0, carbonPrice: 0,
+    reductionPercent: 0, investment: 100, annualSavings: -60,
+    horizonYears: 2, discountRate: 100,
+  };
+  const html = scenarioReportHTML("business", input);
+  assert.deepEqual(table(html, "business-inputs").rows, labeled(businessInputLabels, [1000, 100, 0, 0, 0, 100, -60, 2, 100]));
+  // Year-end costs discount to -30 and -15; investment makes total NPV -145.
+  assert.deepEqual(table(html, "business-outcomes").rows, labeled(businessOutcomeLabels, [
+    0, 0, 0, 0, 0, 900, 840, -60, "Not defined", -160, 90, 84, -45, -145, -220,
+  ]));
+  assert.deepEqual(table(html, "business-cash-flows").rows, strings([
+    [0, -100, 1, -100, -100, -100],
+    [1, -60, 0.5, -30, -160, -130],
+    [2, -60, 0.25, -15, -220, -145],
+  ]));
+  assert.match(html, /positive for savings and negative for added recurring costs, excluding carbon charges/);
+  assert.match(html, /Simple payback is not defined when that net effect is zero or negative, even with zero upfront cost/);
+  const link = new URL(decode(html.match(/<a href="([^"]+)"/)[1]));
+  assert.equal(new URLSearchParams(link.hash.split("?")[1]).get("annualSavings"), "-60");
+});
+
+test("offline zero net effects remain defined when recurring costs exactly cancel avoided charges", () => {
+  for (const investment of [0, 50000]) {
+    const html = scenarioReportHTML("business", { annualSavings: -3750, investment });
+    const outcomes = table(html, "business-outcomes").values;
+    assert.equal(outcomes["Avoided carbon charge (USD/year)"], "3750");
+    assert.equal(outcomes["Annual net cash effect (USD/year)"], "0");
+    assert.equal(outcomes["Simple payback (years)"], "Not defined");
+    assert.equal(outcomes["Present value of year-end net cash flows (USD at year zero)"], "0");
+    assert.equal(outcomes["Net present value over selected period (USD at year zero)"], String(-investment));
+    for (const row of table(html, "business-cash-flows").rows.slice(1)) {
+      assert.equal(row[1], "0");
+      assert.equal(row[3], "0");
+      assert.equal(row[5], String(-investment));
+    }
+  }
+});
+
+test("offline negative subnormal flows retain their signs and undefined discounted totals", () => {
+  const html = scenarioReportHTML("business", {
+    investment: 0, carbonPrice: 0, annualSavings: -Number.MIN_VALUE,
+    horizonYears: 2, discountRate: 100,
+  });
+  const outcomes = table(html, "business-outcomes").values;
+  assert.equal(outcomes["Annual net cash effect (USD/year)"], "-5e-324");
+  assert.equal(outcomes["Present value of year-end net cash flows (USD at year zero)"], "Not defined");
+  assert.equal(outcomes["Net present value over selected period (USD at year zero)"], "Not defined");
+  assert.equal(outcomes["Undiscounted net cash flow over selected period (USD)"], "-1e-323");
+  assert.equal(outcomes["Simple payback (years)"], "Not defined");
+  assert.deepEqual(table(html, "business-cash-flows").rows, [
+    ["0", "0", "1", "0", "0", "0"],
+    ["1", "-5e-324", "0.5", "Not defined", "-5e-324", "Not defined"],
+    ["2", "-5e-324", "0.25", "Not defined", "-1e-323", "Not defined"],
+  ]);
+  assert.match(html, /A nonzero discounted flow too small for the calculation to represent stays Not defined/);
+  const link = new URL(decode(html.match(/<a href="([^"]+)"/)[1]));
+  assert.equal(new URLSearchParams(link.hash.split("?")[1]).get("annualSavings"), "-5e-324");
+  assert.doesNotMatch(html, /NaN|Infinity/);
+});
+
 test("default policy report includes all inputs, eight summary fields, nine totals and five complete ledgers", () => {
   const html = scenarioReportHTML("policy");
   assert.deepEqual(table(html, "policy-inputs").rows, labeled(policyInputLabels, [50, 75, 10, 2.5]));
@@ -205,13 +267,13 @@ test("zero, undefined ratios and unrepresentable positive present values remain 
   assert.equal(outcomes["Simple payback (years)"], "Not defined");
   assert.equal(outcomes["Baseline operating cash margin (percent)"], "Not defined");
   assert.equal(outcomes["Scenario operating cash margin (percent)"], "Not defined");
-  assert.equal(outcomes["Annual cash benefit (USD/year)"], "0");
-  assert.equal(outcomes["Present value of year-end benefits (USD at year zero)"], "0");
+  assert.equal(outcomes["Annual net cash effect (USD/year)"], "0");
+  assert.equal(outcomes["Present value of year-end net cash flows (USD at year zero)"], "0");
   const immediate = table(scenarioReportHTML("business", { investment: 0 }), "business-outcomes").values;
   assert.equal(immediate["Simple payback (years)"], "0");
   const tiny = scenarioReportHTML("business", { investment: 0, carbonPrice: 0, annualSavings: Number.MIN_VALUE, horizonYears: 2, discountRate: 100 });
-  assert.equal(table(tiny, "business-outcomes").values["Annual cash benefit (USD/year)"], "5e-324");
-  assert.equal(table(tiny, "business-outcomes").values["Present value of year-end benefits (USD at year zero)"], "Not defined");
+  assert.equal(table(tiny, "business-outcomes").values["Annual net cash effect (USD/year)"], "5e-324");
+  assert.equal(table(tiny, "business-outcomes").values["Present value of year-end net cash flows (USD at year zero)"], "Not defined");
   assert.equal(table(tiny, "business-outcomes").values["Net present value over selected period (USD at year zero)"], "Not defined");
   assert.deepEqual(table(tiny, "business-cash-flows").rows, [
     ["0", "0", "1", "0", "0", "0"],
@@ -299,7 +361,7 @@ test("reports delegate strict numeric types and all existing input bounds to the
     business: {
       revenue: [0, 1e12], operatingCost: [0, 1e12], annualTonnes: [0, 1e9],
       carbonPrice: [0, 200], reductionPercent: [0, 100], investment: [0, 1e12],
-      annualSavings: [0, 1e12], horizonYears: [1, 30], discountRate: [0, 100],
+      annualSavings: [-1e12, 1e12], horizonYears: [1, 30], discountRate: [0, 100],
     },
     policy: { carbonPrice: [0, 200], rebateShare: [0, 100], response: [0, 40], householdSize: [1, 6] },
   };

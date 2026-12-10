@@ -162,6 +162,41 @@ test("saved session restores both labs and comparison cards", () => {
   });
 });
 
+test("signed operating changes survive working state, saved cases and complete shared links", () => {
+  for (const annualSavings of [-1e12, -5000, -Number.MIN_VALUE, 0, 12000]) {
+    const state = freshState();
+    state.business = { ...state.business, annualSavings };
+    state.saved = [saved("business", "signed", state.business), saved("policy", "policy", state.policy)];
+    const storage = memoryStorage();
+    assert.equal(saveState(storage, state), true);
+    const raw = storage.read();
+    assert.equal(JSON.parse(raw).version, 1);
+    assert.deepEqual(loadState(storage), { state, warning: "", requiresRecovery: false });
+    assert.equal(storage.read(), raw, "Restoring a signed case must not rewrite storage");
+    assert.deepEqual(parseHash(buildHash("business", state.business)), {
+      mode: "business", input: state.business, error: "",
+    });
+  }
+});
+
+test("operating changes below the signed lower bound remain invalid without overwriting stored data", () => {
+  const state = freshState();
+  state.business.annualSavings = -1e12 - 1;
+  state.saved = [saved("policy", "retained")];
+  const raw = JSON.stringify(state);
+  const storage = memoryStorage(raw);
+  const restored = loadState(storage);
+  assert.equal(restored.requiresRecovery, true);
+  assert.ok(restored.warning);
+  assert.deepEqual(restored.state.business, BUSINESS_DEFAULTS);
+  assert.deepEqual(restored.state.saved, state.saved);
+  assert.equal(storage.read(), raw);
+  assert.throws(() => buildHash("business", state.business));
+  const hash = buildHash("business", BUSINESS_DEFAULTS).replace("annualSavings=12000", "annualSavings=-1000000000001");
+  assert.equal(parseHash(hash).input, null);
+  assert.ok(parseHash(hash).error);
+});
+
 test("empty storage starts normally; corrupt or incompatible storage recovers with a warning", () => {
   assert.deepEqual(loadState(memoryStorage()), {
     state: freshState(),

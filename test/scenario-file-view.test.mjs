@@ -25,7 +25,7 @@ test("scenario-file preview exposes exact inputs with labels, units and version 
     for (const value of Object.values(record.input)) assert.ok(html.includes(String(value)));
   }
   for (const label of ["Annual revenue", "Annual operating costs", "Baseline emissions", "Carbon price",
-    "Emissions reduction", "Upfront investment", "Annual operating savings", "Analysis period",
+    "Emissions reduction", "Upfront investment", "Annual operating change: savings (+) or added costs (-) excluding carbon charge", "Analysis period",
     "Annual real discount rate", "Revenue returned", "Assumed reduction at $100/t", "Average household size"])
     assert.ok(html.includes(label), label);
   for (const unit of ["constant USD / year", "tonnes CO2e / year", "constant USD / tonne CO2e",
@@ -35,6 +35,20 @@ test("scenario-file preview exposes exact inputs with labels, units and version 
   assert.match(html, /id="file-preview-heading" tabindex="-1"/);
   assert.doesNotMatch(html, /id="confirm-scenario-import" disabled/);
   assert.equal(JSON.stringify({ file, plan }), before);
+});
+
+test("a negative operating-change preview identifies added costs separately from carbon charges", () => {
+  const signedFile = {
+    ...file,
+    scenarios: [{ mode: "business", name: "Recurring operating cost", input: { ...BUSINESS_DEFAULTS, annualSavings: -5000 } }],
+  };
+  const html = scenarioFilePreview(signedFile, "operating-cost.json", {
+    outcome: "ready", added: 1, skipped: 0,
+    counts: { business: 1, policy: 0 }, capacity: { business: 3, policy: 3 },
+  });
+  assert.ok(html.includes("<dt>Annual operating change: savings (+) or added costs (-) excluding carbon charge</dt><dd>-5000 <span>constant USD / year</span></dd>"));
+  assert.doesNotMatch(html, /Annual operating savings/);
+  assert.equal(signedFile.scenarios[0].input.annualSavings, -5000);
 });
 
 test("file metadata and case names cannot inject preview markup", () => {

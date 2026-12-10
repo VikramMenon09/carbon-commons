@@ -61,6 +61,23 @@ test("validation makes independent canonical copies and leaves frozen callers un
   assert.deepEqual(parseScenarioFile(serializeScenarioFile([record()])).scenarios, [record()]);
 });
 
+test("schema one files round-trip added operating costs at the lower bound and subnormal precision", () => {
+  const records = [
+    record("business", { annualSavings: -1e12 }, "Maximum added cost"),
+    record("business", { annualSavings: -5000 }, "Added operating cost"),
+    record("business", { annualSavings: -Number.MIN_VALUE, carbonPrice: 0, discountRate: 100 }, "Tiny added cost"),
+    record("policy", { carbonPrice: 125, rebateShare: 100 }, "Unchanged policy case"),
+  ];
+  const text = serializeScenarioFile(records);
+  assert.deepEqual(parseScenarioFile(text), file(records, APP_VERSION));
+  assert.equal(JSON.parse(text).schemaVersion, 1);
+  assert.match(text, /"annualSavings": -5e-324/);
+  const invalid = [record("business", { annualSavings: -1e12 - 1 })];
+  assert.throws(() => validateScenarioRecords(invalid));
+  assert.throws(() => serializeScenarioFile(invalid));
+  assert.throws(() => parse(file(invalid)));
+});
+
 test("envelope format and schema are exact while valid source versions remain informational", () => {
   for (const appVersion of ["0.0.0", "8.20.300", "1.2.3-alpha.0-rc+build.001", "1.2.3+" + "a".repeat(74)]) {
     assert.equal(parse(file([record()], appVersion)).appVersion, appVersion);

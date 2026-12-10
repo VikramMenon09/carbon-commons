@@ -126,7 +126,7 @@ async function appHarness(
     carbonPrice: "Carbon price",
     reductionPercent: "Emissions reduction",
     investment: "Upfront cost",
-    annualSavings: "Yearly savings",
+    annualSavings: "Yearly operating change",
     horizonYears: "Analysis period",
     discountRate: "Annual real discount rate",
     rebateShare: "Revenue returned",
@@ -141,7 +141,7 @@ async function appHarness(
       type: policyControls || ["carbonPrice", "reductionPercent"].includes(name)
         ? "range"
         : "number",
-      min: ["horizonYears", "householdSize"].includes(name) ? "1" : "0",
+      min: name === "annualSavings" ? "-1000000000000" : ["horizonYears", "householdSize"].includes(name) ? "1" : "0",
       max:
         policyControls ? String({ carbonPrice: 200, rebateShare: 100, response: 40, householdSize: 6 }[name]) :
         name === "horizonYears" ? "30" : name === "discountRate" ? "100" : name === "carbonPrice"
@@ -602,7 +602,7 @@ test("sensitivity exports current valid assumptions and remains blocked through 
     app.click("#download-sensitivity");
     assert.equal(app.downloads.at(-1).name, "carbon-commons-business-price-sensitivity.csv");
     const csv = await (await fetch(app.downloads.at(-1).url)).text();
-    assert.match(csv, /Annual operating savings excluding carbon charge \(USD\/year\),5000\r\n/);
+    assert.match(csv, /Annual operating change: savings \(\+\) or added costs \(-\) excluding carbon charge \(USD\/year\),5000\r\n/);
     assert.match(validHTML, /About \$66\.67 \/ t CO₂e/);
     assert.match(csv, /Break-even status,threshold\r\n/);
     assert.equal(currentTrial(csv)[9], "8750");
@@ -1185,5 +1185,51 @@ test("policy scope remains visible before every optional result disclosure", asy
     assert.match(html, /prices, employment, abatement costs and welfare are excluded/);
     assert.match(html, /retained funds have no modeled emissions benefit/);
     assert.ok(html.indexOf('class="policy-scope"') < html.indexOf("<details"));
+  } finally { app.restore(); }
+});
+
+test("signed operating changes persist and export while invalid drafts preserve the last valid loss", async () => {
+  const app = await appHarness();
+  const actions = ["#save-scenario", "#download", "#download-report", "#share", "#download-sensitivity"];
+  try {
+    assert.match(app.node("#app").innerHTML, /<label for="annualSavings">Yearly operating change<\/label>/);
+    assert.match(app.node("#app").innerHTML, /id="annualSavings"[^>]*min="-1000000000000"/);
+    assert.match(app.node("#app").innerHTML, /aria-describedby="annualSavings-help"/);
+    assert.match(app.node("#app").innerHTML, /Net savings \(\+\) or added costs \(−\), excluding carbon charges/);
+    app.input("annualSavings", -5000);
+    assert.equal(JSON.parse(app.raw).business.annualSavings, -5000);
+    assert.match(app.node("#result-content").innerHTML, /data-investment-result="npv">−\$56,250</);
+    assert.match(app.node("#result-content").innerHTML, /Annual net cash effect/);
+    assert.match(app.node("#result-content").innerHTML, /No payback with a nonpositive yearly cash effect/);
+    for (const action of actions) assert.equal(app.node(action).disabled, false, action);
+    app.runTimers();
+    assert.match(app.node("#result-announcement").textContent, /Annual net cash effect -\$1,250/);
+    app.click("#save-scenario");
+    assert.match(app.node("#saved-content").innerHTML, /No payback \(nonpositive yearly effect\)/);
+    app.click("#download");
+    const csv = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.match(csv, /Annual operating change: savings \(\+\) or added costs \(-\) excluding carbon charge \(USD\/year\),-5000\r\n/);
+    assert.match(csv, /Annual net cash effect \(USD\/year\),-1250\r\n/);
+    app.click("#download-report");
+    const report = await (await fetch(app.downloads.at(-1).url)).text();
+    assert.equal(report, scenarioReportHTML("business", JSON.parse(app.raw).business));
+    const previous = app.raw;
+    const results = app.node("#result-content").innerHTML;
+    const downloads = app.downloads.length;
+    app.input("annualSavings", -1000000000001);
+    assert.equal(app.raw, previous);
+    assert.equal(app.node("#result-content").innerHTML, results);
+    assert.equal(app.node("#result-status").hidden, false);
+    for (const action of actions) assert.equal(app.node(action).disabled, true, action);
+    app.click("#download-report");
+    app.click("#download-sensitivity");
+    assert.equal(app.downloads.length, downloads);
+    app.input("annualSavings", -3750);
+    assert.equal(JSON.parse(app.raw).business.annualSavings, -3750);
+    assert.match(app.node("#result-content").innerHTML, /data-investment-result="npv">−\$50,000</);
+    for (const action of actions) assert.equal(app.node(action).disabled, false, action);
+    app.input("annualSavings", 0);
+    assert.equal(JSON.parse(app.raw).business.annualSavings, 0);
+    assert.match(app.node("#result-content").innerHTML, /data-investment-result="npv">−\$31,250</);
   } finally { app.restore(); }
 });

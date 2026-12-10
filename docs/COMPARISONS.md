@@ -27,15 +27,17 @@ Positive and negative signs indicate direction, not whether a case is preferable
 
 Percentage rows use **percentage points**, not relative percentage growth. A rebate share changing from 75% to 100% differs by 25 percentage points. Units on all other differences match the row's value unit. The interface rounds for readability, while the CSV preserves JavaScript's round-trip number representation. A genuinely small nonzero difference is not intentionally normalized to zero; floating-point precision still limits calculations.
 
-“Not defined” is retained when a model ratio is undefined or cannot be represented as a finite number. A difference is also not defined if either input value is not defined or their subtraction overflows. It is never replaced by zero. For example, no annual benefit gives no finite simple payback; zero revenue gives no operating cash margin.
+“Not defined” is retained when a model ratio is undefined or cannot be represented as a finite number. A difference is also not defined if either input value is not defined or their subtraction overflows. It is never replaced by zero. For example, zero or negative annual net cash effect gives no finite simple payback; zero revenue gives no operating cash margin.
 
-Since 1.3.0, business comparisons include each case's analysis period, real discount rate, present value of benefits, net present value and undiscounted net cash flow. A positive discounted amount below the numerical range remains not defined, including its dependent totals and differences. Interpret investment results over compatible periods and rates: changing either changes the question. The comparison CSV includes these summaries and all assumptions; use the single-case CSV for the full annual ledger. See [timing conventions and examples](INVESTMENT.md).
+Since 1.3.0, business comparisons include each case's analysis period, real discount rate, present value of year-end net cash flows, net present value and undiscounted net cash flow. A nonzero discounted amount of either sign below the numerical range remains not defined, including its dependent totals and differences. Interpret investment results over compatible periods and rates: changing either changes the question. The comparison CSV includes these summaries and all assumptions; use the single-case CSV for the full annual ledger. See [timing conventions and examples](INVESTMENT.md).
 
 ### Independently worked business example
 
 Keep the default annual revenue of 1,000,000, operating costs of 800,000, emissions of 250 tonnes CO2e, carbon price of 50 per tonne, emissions reduction of 30%, and upfront investment of 50,000. Save one case with annual operating savings of 12,000 and another with 18,000.
 
 Both avoid 75 tonnes and 3,750 of carbon charges each year. Annual cash benefits are therefore 15,750 and 21,750: the second case differs by +6,000. Simple paybacks are 50,000 / 15,750 and 50,000 / 21,750 years. Choosing the second case as reference changes the first case's benefit difference to −6,000; no inputs change.
+
+Version 1.10 also compares signed operating changes. With all other defaults fixed, a case with `annualSavings = -5000` has annual net cash effect −1250, NPV −56250 and undefined simple payback. The original +12000 case has NPV 28750; its NPV difference from the added-cost reference is +85000. Neither case is ranked as a recommended investment.
 
 ### Independently worked policy example
 

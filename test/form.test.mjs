@@ -339,3 +339,20 @@ test("ordinary grid ranges and number inputs never reuse stale imported metadata
     assert.equal(control.getAttribute("aria-valuetext"), "50.1234567891235");
   }
 });
+
+
+test("signed operating-change help survives invalid drafts and repair", () => {
+  const control = range(-5000, { name: "annualSavings", min: -1e12, max: 1e12 });
+  control.type = "number";
+  control.setAttribute("aria-describedby", "annualSavings-help");
+  const inputs = form([control]);
+  for (const draft of ["-1000000000001", ""]) {
+    control.value = draft;
+    assert.equal(readDraft(inputs).invalid[0], control);
+    assert.equal(control.getAttribute("aria-describedby"), "annualSavings-help form-error");
+  }
+  control.value = "-3750";
+  assert.equal(readDraft(inputs).invalid.length, 0);
+  assert.equal(control.getAttribute("aria-describedby"), "annualSavings-help");
+  assert.equal(control.getAttribute("aria-invalid"), "false");
+});

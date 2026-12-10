@@ -10,7 +10,7 @@ const fields = {
     ["carbonPrice", "Carbon price", "constant USD / tonne CO2e"],
     ["reductionPercent", "Emissions reduction", "% of baseline emissions"],
     ["investment", "Upfront investment", "constant USD, year 0"],
-    ["annualSavings", "Annual operating savings", "constant USD / year"],
+    ["annualSavings", "Annual operating change: savings (+) or added costs (-) excluding carbon charge", "constant USD / year"],
     ["horizonYears", "Analysis period", "years"],
     ["discountRate", "Annual real discount rate", "%"],
   ],

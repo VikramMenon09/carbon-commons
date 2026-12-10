@@ -18,7 +18,7 @@ const BUSINESS_INPUTS = [
   ["investment", "Upfront investment", "USD", "money"],
   [
     "annualSavings",
-    "Annual operating savings excluding carbon charge",
+    "Annual operating change: savings (+) or added costs (-) excluding carbon charge",
     "USD/year",
     "money",
   ],
@@ -44,7 +44,7 @@ const BUSINESS_OUTPUTS = [
     "USD/year",
     "money",
   ],
-  ["annualBenefit", "Annual cash benefit", "USD/year", "money"],
+  ["annualBenefit", "Annual net cash effect", "USD/year", "money"],
   ["paybackYears", "Simple payback", "years", "years"],
   [
     "yearOneNetBenefit",
@@ -54,7 +54,7 @@ const BUSINESS_OUTPUTS = [
   ],
   ["baselineMargin", "Baseline operating cash margin", "percent", "percent"],
   ["futureMargin", "Scenario operating cash margin", "percent", "percent"],
-  ["presentValueBenefits", "Present value of year-end benefits", "USD at year zero", "money"],
+  ["presentValueBenefits", "Present value of year-end net cash flows", "USD at year zero", "money"],
   ["netPresentValue", "Net present value over selected period", "USD at year zero", "money"],
   ["undiscountedNetBenefit", "Undiscounted net cash flow over selected period", "USD", "money"],
 ];
@@ -269,17 +269,22 @@ export function comparisonToCSV(mode, records, referenceId) {
         : "Five equally weighted synthetic household groups; not observed data",
     ],
     ["Period", mode === "business"
-      ? "Annual operating metrics plus each case's selected investment horizon; year-end benefits and investment at year zero"
+      ? "Annual operating metrics plus each case's selected investment horizon; signed year-end net cash flows and investment at year zero"
       : "One year; no calendar-year calibration"],
     ["Currency", mode === "business" ? "Illustrative constant USD; no calendar-year calibration or exchange-rate adjustment" : "Illustrative USD; no inflation or exchange-rate adjustment"],
-    ...(mode === "business" ? [["Investment assumptions", "User-chosen real rates; constant year-end benefits; no inflation; salvage value; replacement costs; financing or income taxes; no recommendation"]] : []),
+    ...(mode === "business" ? [
+      ["Investment assumptions", "User-chosen real rates; constant signed year-end net cash flows; no inflation; salvage value; replacement costs; financing or income taxes; no recommendation"],
+      ["Operating change", "Positive annualSavings means savings; negative means added recurring costs; both exclude carbon charges. Annual net cash effect adds avoided carbon charges and can be negative"],
+    ] : []),
     [
       "Difference",
       "Case value minus reference value; percent differences are percentage points",
     ],
     [
       "Not defined",
-      "A source ratio, discounted amount or difference has no finite representable value",
+      mode === "business"
+        ? "Simple payback needs a positive annual net cash effect; a source ratio, nonzero discounted amount or difference may have no finite representable value"
+        : "A source ratio, discounted amount or difference has no finite representable value",
     ],
     [
       "Saved text encoding",
