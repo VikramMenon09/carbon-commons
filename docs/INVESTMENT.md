@@ -36,6 +36,8 @@ Both timing inputs travel with saved cases and scenario links. Complete older se
 
 ## Numerical contract
 
+Version 1.11 adds [upfront-cost recovery summaries](RECOVERY.md) inside the same cash-flow disclosure and in the current business CSV and offline report. They identify the first nonnegative year-end balance in this ledger, with and without discounting. They preserve separate no-outlay, not-reached and unrepresentable states and do not change the ledger, simple-payback ratio or model return shape.
+
 `calculateBusiness` returns the existing annual results plus `presentValueBenefits`, `netPresentValue`, `undiscountedNetBenefit` and `cashFlows`. Each ledger row has `year`, `cashFlow`, `discountFactor`, `presentValue`, `cumulativeCashFlow` and `cumulativePresentValue`. There are `N + 1` rows, beginning at zero. The two timing inputs are validated with the rest of the business inputs; fractions are rejected for years and numeric strings are not coerced.
 
 At zero rate, totals use direct multiplication. At positive rates, stable logarithmic discount factors and summation reduce floating-point error. Near a neutral result, discount losses are calculated separately so a genuinely small negative NPV is not erased by subtracting two rounded large totals. As a result, an accurately retained small NPV can differ from subtracting the separately rounded exported totals. Accounting identities should be checked with a scale-aware tolerance.

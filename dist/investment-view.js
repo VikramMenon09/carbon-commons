@@ -1,5 +1,6 @@
 /** Presentation for the validated business cash-flow ledger. */
 import { cash, inputNumber, money, signedMoney } from "./format.js";
+import { investmentRecovery } from "./recovery.js";
 
 const literal = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -9,6 +10,25 @@ const signed = (value) => value === null ? "Not defined" : literal(signedMoney(v
 const summaryAmount = (value) => value !== null && Math.abs(value) >= 1e9 ? literal(cash(value)) : amount(value);
 const summarySigned = (value) => value !== null && Math.abs(value) >= 1e9
   ? literal(`${value > 0 ? "+" : "−"}${cash(Math.abs(value))}`) : signed(value);
+
+function recoveryMarkup(result) {
+  const recovery = investmentRecovery(result);
+  const card = (basis, label) => {
+    const point = recovery[basis];
+    const title = point.status === "recovered" ? `End of year ${point.year}`
+      : point.status === "no_upfront_cost" ? "No upfront cost"
+        : point.status === "not_defined" ? "Not defined" : "Not reached";
+    const note = point.status === "recovered"
+      ? `Balance moves from ${summarySigned(point.previousBalance)} at year ${point.previousYear} to ${summarySigned(point.balance)} at year ${point.year}.`
+      : point.status === "no_upfront_cost"
+        ? "There is no upfront outlay to recover. Future net cash flows can still be negative."
+        : point.status === "not_defined"
+          ? "A required cumulative balance cannot be represented; no recovery year is reported."
+          : `No nonnegative year-end balance within the selected ${result.input.horizonYears}-year period. Final balance: ${summarySigned(point.finalBalance)}.`;
+    return `<div><p>${label}</p><strong data-investment-result="recovery-${basis}" data-recovery-status="${point.status}">${title}</strong><span>${note}</span></div>`;
+  };
+  return `<h4>Upfront cost recovery</h4><div class="investment-summary" role="group" aria-label="Upfront cost recovery">${card("discounted", "With discounting · USD at year zero")}${card("undiscounted", "Without discounting · USD")}</div><p class="investment-limit">First nonnegative cumulative balance at a year end, using the ledger at calculation precision. Near zero, rounding can change the reported year. Cash flows arrive at year ends; this does not interpolate a fractional payback time or establish investment suitability. Export CSV and Export report retain the crossing balances and status.</p>`;
+}
 
 function cashFlowChart(result) {
   const rows = result.cashFlows;
@@ -44,6 +64,7 @@ export function investmentMarkup(result, cashFlowOpen = false) {
     ${undefinedPV ? '<p class="result-status">A nonzero discounted amount is too small for this calculation to represent. Affected present values are shown as “Not defined”; undiscounted amounts remain available.</p>' : ""}
     <details class="investment-ledger" data-disclosure="business-cashflow"${cashFlowOpen ? " open" : ""}><summary>Review cash flow by year</summary><div class="disclosure-body">
       <div class="investment-summary"><div><p>Present value of year-end net cash flows</p><strong data-investment-result="pv">${summaryAmount(result.presentValueBenefits)}</strong><span>All ${horizonYears} year-end net cash flows</span></div><div><p>Undiscounted net cash flow</p><strong data-investment-result="undiscounted">${summarySigned(result.undiscountedNetBenefit)}</strong><span>Same period without discounting</span></div></div>
+      ${recoveryMarkup(result)}
       ${cashFlowChart(result)}<div class="investment-legend"><span><i class="legend-line" aria-hidden="true"></i>Discounted cumulative cash flow</span><span><i class="legend-line undiscounted-line" aria-hidden="true"></i>Undiscounted cumulative cash flow</span></div>
       <p class="chart-interpretation">${discountRate === 0 ? "At 0%, the lines coincide. " : ""}The upfront cost occurs today; constant net cash flows occur at each year end. The selected period is an assumption about how long those flows continue, not a verified asset life.</p>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Annual investment cash-flow ledger, horizontally scrollable"><table><caption>Cash-flow ledger · illustrative constant USD; year zero is today</caption><thead><tr><th scope="col">Year</th><th scope="col">Cash flow · USD</th><th scope="col">Discount factor</th><th scope="col">Present value · USD</th><th scope="col">Cumulative cash flow · USD</th><th scope="col">Cumulative present value · USD</th></tr></thead><tbody>${rows}</tbody></table></div>

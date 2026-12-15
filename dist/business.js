@@ -1,6 +1,7 @@
 /** Illustrative operating cash-flow comparison before income tax; see docs/METHODOLOGY.md. */
 import { APP_VERSION } from "./version.js";
 import { investmentResults } from "./investment.js";
+import { investmentRecovery } from "./recovery.js";
 export const BUSINESS_DEFAULTS = Object.freeze({
   revenue: 1000000,
   operatingCost: 800000,
@@ -108,6 +109,7 @@ export function businessToCSV(result) {
     );
   }
   const s = calculateBusiness(result.input);
+  const recovery = investmentRecovery(s);
   const number = (value) => (value === null ? "Not defined" : String(value));
   const rows = [
     ["Carbon Commons illustrative business scenario"],
@@ -158,6 +160,17 @@ export function businessToCSV(result) {
     ["Present value of year-end net cash flows (USD at year zero)", s.presentValueBenefits],
     ["Net present value over selected period (USD at year zero)", s.netPresentValue],
     ["Undiscounted net cash flow over selected period (USD)", s.undiscountedNetBenefit],
+    [],
+    ["Upfront cost recovery", "First nonnegative year-end cumulative balance within the selected period; no fractional interpolation"],
+    ["Recovery precision", "Uses the existing ledger at calculation precision; near-zero rounding can change the reported year; does not establish investment suitability"],
+    ["Recovery statuses", "recovered; not_recovered; no_upfront_cost; not_defined"],
+    ["Recovery empty fields", "Not reported means no crossing is supplied; a Not defined final balance is unrepresentable"],
+    ["Basis", "Balance unit", "Status", "Recovery year", "Previous year", "Previous balance", "Recovery balance", "Final balance"],
+    ...[["discounted", "USD at year zero"], ["undiscounted", "USD"]].map(([basis, unit]) => {
+      const point = recovery[basis];
+      return [basis, unit, point.status, ...[point.year, point.previousYear, point.previousBalance, point.balance]
+        .map((value) => value === null ? "Not reported" : value), point.finalBalance];
+    }),
     [],
     ["Year", "Cash flow (USD)", "Discount factor", "Present value (USD at year zero)", "Cumulative cash flow (USD)", "Cumulative present value (USD at year zero)"],
     ...s.cashFlows.map((row) => [row.year, row.cashFlow, row.discountFactor,
