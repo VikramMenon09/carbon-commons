@@ -3,6 +3,7 @@ import { calculateBusiness } from "./business.js";
 import { calculateScenario, HOUSEHOLDS } from "./model.js";
 import { buildHash } from "./state.js";
 import { APP_VERSION } from "./version.js";
+import { investmentRecovery } from "./recovery.js";
 
 const LIVE_LAB = "https://vikrammenon09.github.io/carbon-commons/";
 const METHODOLOGY =
@@ -107,6 +108,18 @@ const HOUSEHOLD_LEDGER = [
 const fieldRows = (fields, values) => fields.map(([key, label]) => [label, values[key]]);
 
 function businessBody(result) {
+  const recovery = investmentRecovery(result);
+  const recoveryFields = [
+    ["status", "Recovery status"], ["year", "Recovery year — year end"],
+    ["previousYear", "Previous year"], ["previousBalance", "Previous cumulative balance"],
+    ["balance", "Cumulative balance at recovery"], ["finalBalance", "Final cumulative balance"],
+  ];
+  const recoveryRows = recoveryFields.map(([key, label]) => [label,
+    ...["discounted", "undiscounted"].map((basis) => {
+      const value = recovery[basis][key];
+      return value === null && key !== "finalBalance" ? "Not reported" : value;
+    }),
+  ]);
   return `<section aria-labelledby="scope-heading">
 <h2 id="scope-heading">Scope and timing</h2>
 <p>Annual operating cash flow is before income tax. The investment occurs at year zero, followed by constant signed net cash flows at each year end over the selected analysis period. The user-chosen discount rate is a real annual rate; no rate or asset life is recommended.</p>
@@ -125,6 +138,13 @@ ${tableHTML("business-outcomes", "Business outcomes — exact values", ["Outcome
 <h2 id="cash-flows-heading">Complete investment ledger</h2>
 <p>Year zero contains the upfront investment. Later rows contain signed year-end net cash flows. Cumulative values include the upfront investment exactly once. A nonzero discounted flow too small for the calculation to represent stays Not defined, together with its dependent present-value totals; zero remains a defined value.</p>
 ${tableHTML("business-cash-flows", "Annual cash flows — every year from zero through the selected period", CASH_FLOW_COLUMNS.map(([, label]) => label), result.cashFlows.map((row) => CASH_FLOW_COLUMNS.map(([key]) => row[key])), true)}
+</section>
+<section aria-labelledby="recovery-heading">
+<h2 id="recovery-heading">Upfront cost recovery</h2>
+<p>The first nonnegative cumulative balance at a year end is reported at the ledger's calculation precision. Near zero, rounding can change the reported year. Year-end cash flows are not interpolated into a fractional payback time. Discounted balances are illustrative USD at year zero; undiscounted balances are illustrative constant USD.</p>
+${tableHTML("business-recovery", "Upfront cost recovery — existing ledger evidence", ["Field", "Discounted", "Undiscounted"], recoveryRows)}
+<p><strong>recovered</strong> supplies the first recovery year and adjacent balances. <strong>not_recovered</strong> means no crossing within the selected period, not a claim about later years. <strong>no_upfront_cost</strong> means there is no upfront outlay to recover; later cash flows may still be negative. <strong>not_defined</strong> means a required cumulative balance was unrepresentable before a crossing could be established.</p>
+<p>Not reported marks absent crossing fields. A Not defined final balance is distinct from zero; a crossing identified before a later unrepresentable balance remains reported. A recovery year does not establish investment suitability or rank alternatives.</p>
 </section>`;
 }
 

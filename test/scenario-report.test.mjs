@@ -416,7 +416,7 @@ test("all tables have named keyboard regions, captions and row headers with prin
   for (const mode of ["business", "policy"]) {
     const html = scenarioReportHTML(mode);
     const ids = [...html.matchAll(/<table id="([^"]+)"/g)].map(([, id]) => id);
-    assert.equal(ids.length, mode === "business" ? 3 : 9);
+    assert.equal(ids.length, mode === "business" ? 4 : 9);
     assert.equal(new Set(ids).size, ids.length);
     for (const id of ids) {
       assert.ok(html.includes(`<div class="table-region" role="region" tabindex="0" aria-labelledby="${id}-caption">`));

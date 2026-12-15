@@ -64,6 +64,8 @@ Each of the five household sections includes `id`, `label`, `income`, size-adjus
 
 ## JavaScript API and safety boundary
 
+Since version 1.11, business reports also contain an **Upfront cost recovery** table derived from the unchanged ledger. It retains each basis's status, recovery year, previous year, adjacent balances and final balance. Absent crossing fields use **Not reported**; an unrepresentable final balance stays **Not defined**. See the [recovery contract and precision limits](RECOVERY.md). The original three business tables and all policy tables remain complete.
+
 `dist/scenario-report.js` exports `scenarioReportHTML(mode, input = {})`. It accepts only `"business"` and `"policy"`, returns a complete HTML string, and rejects unknown modes. It calls `calculateBusiness` or `calculateScenario` directly, so missing fields use that model's defaults and known fields retain the existing validation. Known input fields must be finite numbers in bounds; numeric strings, explicit `undefined` or `null`, nonfinite values and fractional business horizons are rejected. An omitted or `undefined` input argument uses defaults; an explicit invalid object type is rejected by the model.
 
 The exporter recomputes from the supplied inputs and never accepts supplied outputs, household labels, report titles or saved-case names. Unknown input properties are ignored under the existing model contract. Caller inputs and the fixed household definitions are not mutated. No second arithmetic engine, persistence field or saved-link schema is introduced. Since version 1.10, the existing `annualSavings` range includes added costs down to −1 trillion; reports retain the signed input and its current-model results.

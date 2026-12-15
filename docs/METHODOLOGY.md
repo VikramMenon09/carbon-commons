@@ -124,6 +124,8 @@ Run `node --test test/business.test.mjs` for the business tests. These check the
 
 ## Numerical implementation and revision
 
+The [upfront-cost recovery summary](RECOVERY.md) reads the first nonnegative year-end cumulative balance, with and without discounting, from the existing investment ledger. This is a discrete timing result at calculation precision, separate from the unchanged simple-payback ratio. It does not extrapolate beyond the selected period or establish an exact mathematical threshold near a floating-point boundary.
+
 Small avoided quantities are calculated directly from the reduction rate, rather than subtracting two nearly equal totals. This prevents a genuine small reduction or avoided charge from vanishing through cancellation. The zero- and full-reduction endpoints remain exact. IEEE-754 arithmetic still has finite precision: at very large baselines, the displayed or stored before/after totals can round to the same number even when the separately calculated delta is positive. Accounting identities should therefore be checked with a scale-aware tolerance, not exact equality. Values below the representable number range cannot be retained.
 
 Every CSV export (scenario, comparison and sensitivity) includes an **App version** metadata row from the shared version constant. This identifies the calculation implementation that produced the export; it does not imply a calibrated model or a new empirical dataset. Small nonzero cash flows and percentages are displayed with extra precision or scientific notation instead of being labeled zero. Ordinary on-screen figures remain rounded; the CSV preserves JavaScript's round-trip numeric representation.
