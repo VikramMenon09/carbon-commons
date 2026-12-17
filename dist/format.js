@@ -78,7 +78,8 @@ export function inputNumber(value) {
 export const controlFormats = {
   carbonPrice: (value) => `$${inputNumber(value)}/t`,
   reductionPercent: (value) => `${inputNumber(value)}%`,
-  rebateShare: (value) => `${inputNumber(value)}%`,
+  // Keep an imported share distinguishable from an adjacent exact threshold.
+  rebateShare: (value) => `${normalizeZero(value)}%`,
   response: (value) => `${inputNumber(value)}%`,
   householdSize: (value) => `${inputNumber(value)} people`,
 };

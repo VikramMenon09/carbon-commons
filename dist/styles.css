@@ -193,6 +193,7 @@ h1 em { font-weight: 400; }
   font-size: 14px;
   line-height: 1.4;
 }
+.field .range-heading { flex-wrap: wrap; row-gap: 2px; }
 .field .range-heading label { margin-bottom: 0; }
 .field small, .form-help { display: block; color: var(--muted); font-size: 16px; line-height: 1.55; }
 .field small { margin-top: 7px; }
@@ -356,6 +357,38 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 .sensitivity-export p { color: var(--muted); font-size: 16px; }
 .policy-transfer-scroll { margin-top: 20px; }
 .policy-transfer-table { min-width: 800px; }
+
+/* Keep the threshold control beside its group even on narrow screens. */
+.coverage-content { container-type: inline-size; overflow-wrap: anywhere; }
+.coverage-table th, .coverage-table td { vertical-align: middle; }
+.coverage-table th:first-child { width: 24%; }
+.coverage-table th:nth-child(2) { width: 27%; }
+.coverage-table th:last-child { width: 24%; }
+.coverage-action { min-width: 105px; white-space: nowrap; }
+.coverage-action[aria-disabled="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-pale);
+  cursor: default;
+}
+.coverage-limit { display: block; color: var(--muted); }
+.coverage-mobile { display: none; }
+@container (max-width: 580px) {
+  .coverage-table, .coverage-table tbody, .coverage-table caption { display: block; }
+  .coverage-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .coverage-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    border-top: 1px solid var(--line);
+    align-items: center;
+    padding: 14px 0;
+  }
+  .coverage-table th:first-child, .coverage-table td { width: auto; border: 0; padding: 0; }
+  .coverage-table th[scope="row"] { font-size: 16px; color: var(--ink); }
+  .coverage-table td:nth-child(3) { text-align: left; }
+  .coverage-mobile { display: block; color: var(--muted); font-size: 14px; }
+}
 
 /* Policy results */
 .policy-scope { margin: 16px 0; color: var(--muted); font-size: 16px; line-height: 1.6; }

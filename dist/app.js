@@ -13,6 +13,8 @@ import { buildCarbonPriceSensitivity, sensitivityToCSV } from "./sensitivity.js"
 import { sensitivityMarkup } from "./sensitivity-view.js";
 import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "./policy-sensitivity.js";
 import { policySensitivityMarkup } from "./policy-sensitivity-view.js";
+import { buildRebateCoverage, rebateCoverageToCSV } from "./rebate-coverage.js";
+import { rebateCoverageMarkup } from "./rebate-coverage-view.js";
 import { scenarioReportHTML } from "./scenario-report.js";
 import { MAX_SCENARIO_FILE_BYTES, parseScenarioFile, serializeScenarioFile } from "./scenario-file.js";
 import { scenarioFilePreview } from "./scenario-file-view.js";
@@ -330,8 +332,11 @@ function renderLab() {
   renderSaved();
 }
 function onInput(event) {
-  const form = $("#scenario-form");
   snapRange(event.target);
+  updateDraft();
+}
+function updateDraft() {
+  const form = $("#scenario-form");
   synchronizeReadouts(form, formats);
   const { values: data, invalid } = readDraft(form);
   document.querySelectorAll("[data-preset]").forEach((button) => {
@@ -372,14 +377,42 @@ function setActionsDisabled(value) {
   ["save-scenario", "download", "download-report", "share"].forEach((id) => {
     $(`#${id}`).disabled = value;
   });
-  for (const id of ["download-sensitivity", "download-policy-sensitivity"]) {
-    const sensitivityExport = $(`#${id}`);
-    if (sensitivityExport) sensitivityExport.disabled = value;
+  for (const id of ["download-sensitivity", "download-policy-sensitivity", "download-rebate-coverage"]) {
+    const button = $(`#${id}`);
+    if (button) button.disabled = value;
   }
+  document.querySelectorAll(".coverage-action").forEach((button) => {
+    button.disabled = value;
+  });
   $("#result-status").hidden = !value;
 }
 function metric(label, value, detail, kind, featured = false) {
   return `<article class="metric ${featured ? "featured" : ""}"><p class="metric-label">${icon(kind)}${label}</p><p class="metric-value">${value}</p><p class="metric-detail">${detail}</p></article>`;
+}
+function bindRebateCoverage(report) {
+  const download = $("#download-rebate-coverage");
+  download.addEventListener("click", () => {
+    if (mode !== "policy" || download.disabled || $("#download-rebate-coverage") !== download) return;
+    downloadCSV(rebateCoverageToCSV(report), "rebate-coverage");
+    toast("Rebate thresholds exported with all five household groups.");
+  });
+  for (const row of report.rows) {
+    if (row.status !== "reachable" || row.retainedAtThreshold === null) continue;
+    const selector = `#apply-rebate-${row.id}`;
+    const button = $(selector);
+    button.addEventListener("click", () => {
+      if (mode !== "policy" || button.disabled || $("#download").disabled
+          || $(selector) !== button || report.input.rebateShare === row.requiredShare) return;
+      // Use the same off-grid representation as a shared scenario. A subsequent
+      // slider edit snaps to the regular grid, never rounding another input.
+      const slider = $("#rebateShare");
+      slider.step = "any";
+      slider.value = String(row.requiredShare);
+      slider.dataset.previousValue = slider.value;
+      updateDraft();
+      $(selector).focus();
+    });
+  }
 }
 function renderResults() {
   rememberDisclosures();
@@ -389,11 +422,15 @@ function renderResults() {
       : calculateScenario(state.policy);
   const sensitivity = mode === "business" ? buildCarbonPriceSensitivity(current.input) : null;
   const policySensitivity = mode === "policy" ? buildPolicyPriceSensitivity(current.input) : null;
+  const coverage = mode === "policy" ? buildRebateCoverage(current.input) : null;
   $("#result-content").innerHTML =
     mode === "business"
       ? businessResults(current) + sensitivityMarkup(sensitivity, disclosureState.get("business-sensitivity"))
-      : policyResults(current) + policySensitivityMarkup(policySensitivity, disclosureState.get("policy-sensitivity"));
+      : policyResults(current)
+        + rebateCoverageMarkup(coverage, disclosureState.get("rebate-coverage"))
+        + policySensitivityMarkup(policySensitivity, disclosureState.get("policy-sensitivity"));
   bindDisclosures();
+  if (coverage) bindRebateCoverage(coverage);
   if (sensitivity) $("#download-sensitivity").addEventListener("click", () => {
     if (mode !== "business" || $("#download-sensitivity")?.disabled) return;
     downloadCSV(sensitivityToCSV(sensitivity), "price-sensitivity");

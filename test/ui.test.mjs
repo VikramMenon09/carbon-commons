@@ -4,6 +4,7 @@ import { freshState, STORAGE_KEY } from "../dist/state.js";
 import { controlFormats } from "../dist/format.js";
 import { APP_VERSION } from "../dist/version.js";
 import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "../dist/policy-sensitivity.js";
+import { buildRebateCoverage, rebateCoverageToCSV } from "../dist/rebate-coverage.js";
 import { scenarioReportHTML } from "../dist/scenario-report.js";
 
 // A narrow DOM port for event/state tests, not a browser layout emulator.
@@ -77,6 +78,8 @@ async function appHarness(
           if (selector === "#result-content" || selector === "#app") {
             nodes.delete("#download-sensitivity");
             nodes.delete("#download-policy-sensitivity");
+            nodes.delete("#download-rebate-coverage");
+            for (const key of [...nodes.keys()]) if (key.startsWith("#apply-rebate-")) nodes.delete(key);
           }
         },
         id: selector.startsWith("#") ? selector.slice(1) : "",
@@ -113,7 +116,8 @@ async function appHarness(
         !node("#scenario-file-preview").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     if (selector === "#recover-storage" &&
         !node("#storage-notice").innerHTML.includes('id="recover-storage"')) return null;
-    if (["#download-sensitivity", "#download-policy-sensitivity"].includes(selector) &&
+    if ((["#download-sensitivity", "#download-policy-sensitivity", "#download-rebate-coverage"].includes(selector)
+        || selector.startsWith("#apply-rebate-")) &&
         !node("#result-content").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     return node(selector);
   };
@@ -214,7 +218,11 @@ async function appHarness(
   const downloads = [];
   globalThis.document = {
     querySelector: query,
-    querySelectorAll: (selector) => selector === "details[data-disclosure]" ? [...disclosures.values()] : [],
+    querySelectorAll: (selector) => {
+      if (selector === "details[data-disclosure]") return [...disclosures.values()];
+      if (selector === ".coverage-action") return [...nodes.values()].filter((n) => n.id.startsWith("apply-rebate-"));
+      return [];
+    },
     title: "",
     activeElement: null,
     body: {
@@ -634,6 +642,113 @@ test("sensitivity exports current valid assumptions and remains blocked through 
     assert.equal(app.disclosure("business-sensitivity").open, true);
     assert.equal(app.writes.length, writes);
     app.runTimers();
+  } finally { app.restore(); }
+});
+
+test("rebate thresholds change only the working share and keep focus without altering saved copies", async () => {
+  const app = await appHarness(undefined, undefined, "#policy");
+  try {
+    assert.equal(app.disclosure("rebate-coverage").open, false);
+    app.toggle("rebate-coverage", true);
+    assert.equal(app.writes.length, 0);
+    app.click("#save-scenario");
+    const original = JSON.parse(app.raw);
+    const writes = app.writes.length;
+    app.click("#apply-rebate-q3");
+    const changed = JSON.parse(app.raw);
+    assert.deepEqual(changed.policy, { ...original.policy, rebateShare: 87.5 });
+    assert.deepEqual(changed.saved, original.saved);
+    assert.deepEqual(changed.business, original.business);
+    assert.equal(app.writes.length, writes + 1);
+    assert.equal(app.node("#rebateShare").step, "any");
+    assert.equal(app.node("#rebateShare").value, "87.5");
+    assert.equal(app.node("#rebateShare-value").textContent, "87.5%");
+    assert.equal(app.node("#rebateShare").getAttribute("aria-valuetext"), "87.5%");
+    assert.equal(document.activeElement.id, "apply-rebate-q3");
+    assert.equal(app.disclosure("rebate-coverage").open, true);
+    app.click("#apply-rebate-q3");
+    assert.equal(app.writes.length, writes + 1, "choosing the current share is inert");
+    app.input("response", 17);
+    assert.equal(JSON.parse(app.raw).policy.rebateShare, 87.5);
+    const slider = app.node("#rebateShare");
+    let prevented = false;
+    app.node("#scenario-form").listeners.get("keydown")({
+      key: "ArrowDown", target: slider, preventDefault: () => { prevented = true; },
+    });
+    assert.equal(prevented, true);
+    assert.equal(JSON.parse(app.raw).policy.rebateShare, 85);
+    assert.equal(JSON.parse(app.raw).policy.response, 17);
+    assert.deepEqual(JSON.parse(app.raw).saved, original.saved);
+    app.navigate("#business");
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /rebate-coverage/);
+    app.navigate("#policy");
+    assert.equal(app.disclosure("rebate-coverage").open, true);
+  } finally { app.restore(); }
+});
+
+test("imported shares next to a threshold retain their exact label until the threshold is applied", async () => {
+  for (const share of [87.49999999999999, 87.50000000000001]) {
+    const state = freshState();
+    state.policy.rebateShare = share;
+    const app = await appHarness(JSON.stringify(state), undefined, "#policy");
+    try {
+      const markup = app.node("#app").innerHTML;
+      assert.ok(markup.includes(`id="rebateShare-value" for="rebateShare">${share}%</output>`));
+      const range = markup.match(/<input type="range" id="rebateShare"[^>]+>/)[0];
+      assert.ok(range.includes(`aria-valuetext="${share}%"`));
+      // The DOM mock does not parse form markup. Simulate native rounding on load.
+      const slider = app.node("#rebateShare");
+      slider.step = range.match(/ step="([^"]+)"/)[1];
+      slider.dataset.previousValue = range.match(/ data-previous-value="([^"]+)"/)[1];
+      slider.value = "87.5";
+      app.toggle("rebate-coverage", true);
+      app.input("response", 12);
+      assert.equal(app.node("#rebateShare-value").textContent, share + "%");
+      assert.equal(app.node("#rebateShare").getAttribute("aria-valuetext"), share + "%");
+      assert.ok(app.node("#result-content").innerHTML.includes(share + "% returned"));
+      assert.equal(JSON.parse(app.raw).policy.rebateShare, share);
+      app.click("#apply-rebate-q3");
+      assert.equal(app.node("#rebateShare-value").textContent, "87.5%");
+      assert.equal(JSON.parse(app.raw).policy.rebateShare, 87.5);
+    } finally { app.restore(); }
+  }
+});
+
+test("rebate coverage CSV follows valid drafts, blocks stale handlers and cannot override invalid edits", async () => {
+  const app = await appHarness(undefined, undefined, "#policy");
+  try {
+    app.toggle("rebate-coverage", true);
+    const oldExport = app.node("#download-rebate-coverage").listeners.get("click");
+    const oldApply = app.node("#apply-rebate-q1").listeners.get("click");
+    app.input("carbonPrice", 125);
+    app.input("response", 40);
+    const state = app.raw;
+    oldExport();
+    oldApply();
+    assert.equal(app.downloads.length, 0);
+    assert.equal(app.raw, state);
+    app.input("householdSize", "");
+    assert.equal(app.node("#download-rebate-coverage").disabled, true);
+    assert.equal(app.node("#apply-rebate-q1").disabled, true);
+    app.click("#apply-rebate-q1");
+    app.click("#download-rebate-coverage");
+    assert.equal(app.downloads.length, 0);
+    assert.equal(app.raw, state);
+    assert.equal(app.node("#rebateShare").value, "75");
+    app.input("householdSize", 5);
+    app.click("#apply-rebate-q2");
+    const beforeDownload = app.raw;
+    app.click("#download-rebate-coverage");
+    assert.equal(app.raw, beforeDownload);
+    assert.equal(app.downloads[0].name, "carbon-commons-policy-rebate-coverage.csv");
+    const csv = await (await fetch(app.downloads[0].url)).text();
+    const report = buildRebateCoverage({ carbonPrice: 125, rebateShare: 62.5, response: 40, householdSize: 5 });
+    assert.equal(csv, rebateCoverageToCSV(report));
+    app.input("carbonPrice", 0);
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /id="apply-rebate-/);
+    app.click("#download-rebate-coverage");
+    const zero = await (await fetch(app.downloads[1].url)).text();
+    assert.equal(zero, rebateCoverageToCSV(buildRebateCoverage({ ...report.input, carbonPrice: 0 })));
   } finally { app.restore(); }
 });
 
