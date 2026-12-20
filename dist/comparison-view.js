@@ -9,9 +9,15 @@ function valueText(value, signed = false) {
   return escapeHTML(sign + inputNumber(signed ? Math.abs(value) : value));
 }
 
+function caseValue(row, value) {
+  // Rounding an imported share onto the exact rebate threshold can hide a difference.
+  if (row.key === "input.rebateShare" && value !== null) return escapeHTML(value);
+  return valueText(value);
+}
+
 function comparisonTable(comparison, kind, caption) {
   const reference = comparison.cases[comparison.referenceIndex];
-  return `<div class="table-scroll" tabindex="0" role="region" aria-label="${caption}, horizontally scrollable"><table class="comparison-table"><caption>${caption} · saved cases only</caption><thead><tr><th scope="col">Measure and unit</th>${comparison.cases.map((item, index) => `<th scope="col">Case ${index + 1}: ${escapeHTML(item.name)}${index === comparison.referenceIndex ? '<span class="comparison-reference">Reference</span>' : ""}</th>`).join("")}</tr></thead><tbody>${comparison.rows.filter((row) => row.kind === kind).map((row) => `<tr><th scope="row">${escapeHTML(row.label)}<span class="comparison-unit">${escapeHTML(row.unit)}</span></th>${row.values.map((value, index) => `<td><span class="comparison-value">${valueText(value)}</span>${index === comparison.referenceIndex ? "" : `<span class="comparison-change">Change: ${valueText(row.deltas[index], true)}${row.deltaUnit !== row.unit ? ` ${escapeHTML(row.deltaUnit)}` : ""}</span>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="comparison-table-note">Changes are each case minus Case ${comparison.referenceIndex + 1}: ${escapeHTML(reference.name)}.</p>`;
+  return `<div class="table-scroll" tabindex="0" role="region" aria-label="${caption}, horizontally scrollable"><table class="comparison-table"><caption>${caption} · saved cases only</caption><thead><tr><th scope="col">Measure and unit</th>${comparison.cases.map((item, index) => `<th scope="col">Case ${index + 1}: ${escapeHTML(item.name)}${index === comparison.referenceIndex ? '<span class="comparison-reference">Reference</span>' : ""}</th>`).join("")}</tr></thead><tbody>${comparison.rows.filter((row) => row.kind === kind).map((row) => `<tr><th scope="row">${escapeHTML(row.label)}<span class="comparison-unit">${escapeHTML(row.unit)}</span></th>${row.values.map((value, index) => `<td><span class="comparison-value">${caseValue(row, value)}</span>${index === comparison.referenceIndex ? "" : `<span class="comparison-change">Change: ${valueText(row.deltas[index], true)}${row.deltaUnit !== row.unit ? ` ${escapeHTML(row.deltaUnit)}` : ""}</span>`}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="comparison-table-note">Changes are each case minus Case ${comparison.referenceIndex + 1}: ${escapeHTML(reference.name)}.</p>`;
 }
 
 /** Render the validated, recomputed comparison; never interpolate saved text raw. */

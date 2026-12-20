@@ -75,6 +75,8 @@ There is no input-output model, demand curve, marginal abatement-cost curve, dif
 
 Run `node --test test/model.test.mjs` from the project directory. Tests cover an independently calculated default, budget balance over 180 parameter combinations, zero price, all/no rebates, response sensitivity, household-size scaling, invalid bounds, immutable baselines, neutral-transfer precision, small transfers, and faithful CSV export.
 
+The [rebate coverage table](REBATE_COVERAGE.md) solves for the share that makes each group’s equal rebate match its charge. At a positive price, common price, size and response factors cancel. The threshold in percent is 100 times that group’s baseline tonnes divided by the average baseline tonnes. Shares above 100% exceed the model’s budget. At a zero price there is no unique threshold.
+
 The [policy price comparison](POLICY_SENSITIVITY.md) repeats this unchanged model at six illustrative prices plus the exact current price. Rebate share, response parameter and household size stay fixed; realized reduction and remaining emissions are recomputed. Trials are separate annual scenarios, not a forecast, time path, probability distribution or search for an optimal policy. Its CSV retains complete synthetic household definitions and every trial's household and budget evidence.
 
 ## Business transition calculator

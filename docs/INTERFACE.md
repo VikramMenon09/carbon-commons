@@ -8,6 +8,8 @@ Choose **Business lab** or **Policy lab**, then try one of the clearly labeled h
 
 In the policy lab, price and the share returned to households stay in the main form. **Response and household size** holds the additional assumptions and summarizes their current values. The policy calculation remains separate from the business model.
 
+Open **What rebate covers each group’s charge?** in the policy results to [try a rebate threshold](REBATE_COVERAGE.md). Use Tab and Enter to apply an exact share to the working scenario. The result keeps focus on that share, even when it falls between slider steps. The same controls appear beside their income groups in the narrow layout. Opening the detail or exporting its CSV leaves the working scenario unchanged. An invalid draft disables the buttons until repaired.
+
 **View results** moves focus to the result heading. **Edit assumptions** returns to the form heading. These shortcuts do not alter the inputs or route, and they remain available when a draft is invalid. The result notice then makes clear that the numbers still describe the last valid scenario.
 
 ## Results first, evidence on demand
