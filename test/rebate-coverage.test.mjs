@@ -26,7 +26,7 @@ test("defaults cover two groups and show what it would take to cover a third", (
   assert.equal(report.rows[2].net, -95);
 });
 
-test("a doubled household size and a 50% response cancel in the worked example", () => {
+test("a doubled household size and a 50% emissions reduction cancel in the worked example", () => {
   const report = buildRebateCoverage(worked);
   // The original 80 tonnes across five households cost USD 10,000 in total.
   assert.equal(report.averageTax, 2000);

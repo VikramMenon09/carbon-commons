@@ -706,9 +706,11 @@ test("imported shares next to a threshold retain their exact label until the thr
       assert.equal(app.node("#rebateShare-value").textContent, share + "%");
       assert.equal(app.node("#rebateShare").getAttribute("aria-valuetext"), share + "%");
       assert.ok(app.node("#result-content").innerHTML.includes(share + "% returned"));
+      assert.ok(app.node("#result-content").innerHTML.includes(share + "% of revenue returned"));
       assert.equal(JSON.parse(app.raw).policy.rebateShare, share);
       app.click("#apply-rebate-q3");
       assert.equal(app.node("#rebateShare-value").textContent, "87.5%");
+      assert.ok(app.node("#result-content").innerHTML.includes("87.5% of revenue returned"));
       assert.equal(JSON.parse(app.raw).policy.rebateShare, 87.5);
     } finally { app.restore(); }
   }

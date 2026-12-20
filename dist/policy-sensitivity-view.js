@@ -1,5 +1,5 @@
 /** Presentation for independent trials of the existing synthetic household model. */
-import { inputNumber, money, signedMoney, tonnes } from "./format.js";
+import { controlFormats, inputNumber, money, signedMoney, tonnes } from "./format.js";
 
 const literal = (value) => String(value).replace(/[&<>"']/g, (character) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -17,7 +17,7 @@ export function policySensitivityMarkup(report, open = false) {
   ).join("");
   return `<details class="table-panel report-details price-sensitivity" data-disclosure="policy-sensitivity"${open ? " open" : ""}><summary>Explore carbon prices<span class="timing-summary">${report.rows.length} illustrative prices</span></summary>
     <div class="sensitivity-content"><p>Compare independent price scenarios for the same five synthetic household groups. The rebate share, response assumption and household size stay fixed. These prices are hypothetical examples, not forecasts.</p>
-    <p class="sensitivity-context" id="policy-sensitivity-context">${literal(inputNumber(report.input.rebateShare))}% of revenue returned · ${literal(inputNumber(report.input.response))}% assumed reduction at $100/t · ${literal(inputNumber(report.input.householdSize))} people per household</p>
+    <p class="sensitivity-context" id="policy-sensitivity-context">${literal(controlFormats.rebateShare(report.input.rebateShare))} of revenue returned · ${literal(inputNumber(report.input.response))}% assumed reduction at $100/t · ${literal(inputNumber(report.input.householdSize))} people per household</p>
     <p>In this model, a higher price can also change emissions. A smaller tax base can lower the charge collected and the rebate, even as the price rises.</p>
     <p class="sensitivity-scroll-note">On narrow screens, scroll each table sideways; price labels stay visible.</p>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Policy price outcomes, horizontally scrollable" aria-describedby="policy-sensitivity-context"><table class="sensitivity-table policy-sensitivity-summary"><caption>Average household outcomes · one year · illustrative USD</caption><thead><tr><th scope="col">Carbon price<br>USD / t CO₂e</th><th scope="col">Remaining emissions<br>t CO₂e / year</th><th scope="col">Carbon charge<br>USD / year</th><th scope="col">Equal rebate<br>USD / year</th><th scope="col">Retained public funds<br>USD / year</th></tr></thead><tbody>${summaries}</tbody></table></div>

@@ -13,8 +13,8 @@ The middle-income household starts at 14 tonnes CO₂e. Its charge is 14 × 0.95
 | Lowest income | $285 | +$285 | 37.5% | $475 |
 | Lower middle | $475 | +$95 | 62.5% | $285 |
 | Middle income | $665 | −$95 | 87.5% | $95 |
-| Upper middle | $950 | −$380 | 125% | Outside the budget |
-| Highest income | $1,425 | −$855 | 187.5% | Outside the budget |
+| Upper middle | $950 | −$380 | 125% | Over budget |
+| Highest income | $1,425 | −$855 | 187.5% | Over budget |
 
 Each row describes a separate revenue split. The last column gives the funds retained **per household** at that split. Adding across rows has no budget interpretation. At 100% the dividend equals the average charge of $760. That still leaves the upper-middle group $190 short and the highest-income group $665 short.
 
@@ -38,7 +38,7 @@ With a positive price, the allowed household size and response make `k` positive
 - Opening the table or exporting it leaves the scenario untouched. **Use** changes the current share for all groups and follows the same browser storage rules as a form edit. Previously saved copies are preserved. Save the initial case first if you want a side-by-side comparison.
 - The exact half-point share remains active while you edit other assumptions, save, share or reload. Use the arrow keys on the revenue slider to return to the ordinary five-point grid. From 87.5%, one step down gives 85% and one up gives 90%.
 - **Export rebate thresholds CSV** creates `carbon-commons-policy-rebate-coverage.csv` with the release version, scope, all four inputs, unscaled tonnes, current charge and net transfer, required share, retained funds and reason codes. The existing scenario and sensitivity files keep their own formats.
-- The slider label, coverage summary and CSV preserve the stored share at JavaScript’s numeric precision, including values just above or below a threshold. The interface rounds monetary amounts for display. The model normalizes tiny differences around a tie using its [relative tolerance](METHODOLOGY.md#inputs-and-equations). The applied button matches the actual input share exactly. A displayed zero net transfer alone does not identify the exact share.
+- The slider label, coverage summary, price comparison and CSV preserve the stored share at JavaScript’s numeric precision, including values just above or below a threshold. The interface rounds monetary amounts for display. The model normalizes tiny differences around a tie using its [relative tolerance](METHODOLOGY.md#inputs-and-equations). The applied button matches the actual input share exactly. A displayed zero net transfer alone does not identify the exact share.
 
 | Threshold status | Required share | Retained funds status |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ A blank monetary cell always has a reason in the next column. At a positive pric
 
 These calculations describe direct charges and equal household payments only. They exclude abatement costs, wider price and wage effects, public spending benefits, within-group variation and environmental damages. The percentages are consequences of the five invented baselines. They cannot identify an optimal policy or establish household welfare effects.
 
-[OECD Employment Outlook 2024, chapter 5](https://www.oecd.org/en/publications/oecd-employment-outlook-2024_ac8b3538-en/full-report/component-9.html) examines uniform payments to individuals in its revenue-recycling examples. This lab instead uses one equal payment per synthetic household. The chapter and [OECD website terms](https://www.oecd.org/en/about/terms-conditions.html) were checked on 16 December 2026. The chapter is background reading. No OECD data, figures or model parameters are reproduced.
+Section 5.4 of [OECD Employment Outlook 2024, chapter 5](https://www.oecd.org/en/publications/oecd-employment-outlook-2024_ac8b3538-en/full-report/component-9.html) explores how returning different shares of carbon revenue affects households. This lab uses one equal payment per synthetic household. The chapter provides background only. No OECD data, figures or model parameters are reproduced. We checked the chapter and [OECD website terms](https://www.oecd.org/en/about/terms-conditions.html) on 20 December 2026.
 
 ## Developer checks
 

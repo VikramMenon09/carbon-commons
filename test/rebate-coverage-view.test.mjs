@@ -15,6 +15,8 @@ test("each feasible rebate is a button and theoretical over-budget shares remain
   assert.match(html, /125%<span class="coverage-limit">Above 100%/);
   assert.match(html, /187\.5%<span class="coverage-limit">Above 100%/);
   assert.equal((html.match(/role="rowheader"/g) ?? []).length, 5);
+  assert.equal((html.match(/class="coverage-mobile" aria-hidden="true">Required share</g) ?? []).length, 5);
+  assert.equal((html.match(/>Over budget</g) ?? []).length, 2);
   assert.equal((html.match(/id="apply-rebate-/g) ?? []).length, 3);
   assert.doesNotMatch(html, /apply-rebate-q[45]/);
   assert.deepEqual(report, before);

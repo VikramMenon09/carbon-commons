@@ -67,6 +67,17 @@ test("policy percentage differences are labeled in percentage points", () => {
 });
 
 
+test("saving a rebate threshold alongside its neighbors keeps all three shares distinct", () => {
+  const shares = [87.49999999999999, 87.5, 87.50000000000001];
+  const comparison = buildComparison("policy", shares.map((rebateShare, index) =>
+    record(String(index), { ...DEFAULTS, rebateShare }, `Case ${index}`, "policy")
+  ));
+  const html = comparisonMarkup(comparison, true);
+  const row = html.split("<tr>").find((part) => part.includes("Revenue returned to households"));
+  const cells = [...row.matchAll(/<span class="comparison-value">([^<]*)<\/span>/g)];
+  assert.deepEqual(cells.map(([, value]) => value), shares.map(String));
+});
+
 test("comparison assumption visibility is a view preference and never removes evidence", () => {
   const comparison = buildComparison("business", [record("base"), record("alternative", { ...BUSINESS_DEFAULTS, horizonYears: 10 })]);
   const closed = comparisonMarkup(comparison);
