@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { freshState, STORAGE_KEY } from "../dist/state.js";
 import { controlFormats } from "../dist/format.js";
 import { APP_VERSION } from "../dist/version.js";
+import { buildInvestmentMatrix, investmentMatrixToCSV } from "../dist/investment-matrix.js";
 import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "../dist/policy-sensitivity.js";
 import { buildRebateCoverage, rebateCoverageToCSV } from "../dist/rebate-coverage.js";
 import { scenarioReportHTML } from "../dist/scenario-report.js";
@@ -77,6 +78,7 @@ async function appHarness(
           }
           if (selector === "#result-content" || selector === "#app") {
             nodes.delete("#download-sensitivity");
+            nodes.delete("#download-investment-matrix");
             nodes.delete("#download-policy-sensitivity");
             nodes.delete("#download-rebate-coverage");
             for (const key of [...nodes.keys()]) if (key.startsWith("#apply-rebate-")) nodes.delete(key);
@@ -116,7 +118,7 @@ async function appHarness(
         !node("#scenario-file-preview").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     if (selector === "#recover-storage" &&
         !node("#storage-notice").innerHTML.includes('id="recover-storage"')) return null;
-    if ((["#download-sensitivity", "#download-policy-sensitivity", "#download-rebate-coverage"].includes(selector)
+    if ((["#download-sensitivity", "#download-investment-matrix", "#download-policy-sensitivity", "#download-rebate-coverage"].includes(selector)
         || selector.startsWith("#apply-rebate-")) &&
         !node("#result-content").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     return node(selector);
@@ -640,6 +642,54 @@ test("sensitivity exports current valid assumptions and remains blocked through 
     assert.doesNotMatch(app.node("#result-content").innerHTML, /download-sensitivity|business-sensitivity/);
     app.navigate("#business");
     assert.equal(app.disclosure("business-sensitivity").open, true);
+    assert.equal(app.writes.length, writes);
+    app.runTimers();
+  } finally { app.restore(); }
+});
+
+test("investment matrix follows valid edits, rejects stale exports and stays in the business lab", async () => {
+  const app = await appHarness();
+  const button = "#download-investment-matrix";
+  const panel = () => app.disclosure("investment-matrix");
+  try {
+    assert.equal(panel().open, false);
+    app.toggle("investment-matrix", true);
+    assert.equal(app.writes.length, 0);
+    assert.equal(app.disclosure("business-sensitivity").open, false);
+    const oldClick = app.node(button).listeners.get("click");
+    app.input("discountRate", 7.25);
+    app.input("carbonPrice", 65);
+    assert.equal(panel().open, true);
+    const validHTML = app.node("#result-content").innerHTML;
+    const validStorage = app.raw;
+    assert.match(validHTML, /7 carbon prices × 6 annual real rates/);
+    oldClick();
+    assert.equal(app.downloads.length, 0, "A detached button cannot export an old matrix");
+    app.input("investment", "");
+    assert.equal(app.node(button).disabled, true);
+    assert.equal(app.node("#result-status").hidden, false);
+    assert.equal(app.node("#result-content").innerHTML, validHTML);
+    app.click(button);
+    assert.equal(app.downloads.length, 0);
+    assert.equal(app.raw, validStorage);
+    app.input("investment", 75000);
+    assert.equal(app.node(button).disabled, false);
+    assert.equal(panel().open, true);
+    const writes = app.writes.length;
+    app.click(button);
+    assert.equal(app.downloads.length, 1);
+    assert.equal(app.downloads[0].name, "carbon-commons-business-investment-matrix.csv");
+    const csv = await (await fetch(app.downloads[0].url)).text();
+    assert.equal(csv, investmentMatrixToCSV(buildInvestmentMatrix({
+      investment: 75000, carbonPrice: 65, discountRate: 7.25,
+    })));
+    const previous = app.node(button).listeners.get("click");
+    app.navigate("#policy");
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /investment-matrix/);
+    previous();
+    assert.equal(app.downloads.length, 1);
+    app.navigate("#business");
+    assert.equal(panel().open, true);
     assert.equal(app.writes.length, writes);
     app.runTimers();
   } finally { app.restore(); }

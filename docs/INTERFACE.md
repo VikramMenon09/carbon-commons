@@ -30,6 +30,8 @@ Disclosure choices stay in this tab while editing, loading, resetting, switching
 
 Saved business cards include their NPV, years and real rate as well as annual net cash effect and simple payback. Cases that differ only in timing are therefore distinguishable before opening the full comparison.
 
+In the business lab, **Compare prices and discount rates** shows year-zero NPV for each pair of assumptions. The selected cell has a border and a visible **Current** label. The scroll region accepts keyboard focus and keeps the rate labels in view. Try 7.25% and a carbon price of $65 to add both a row and a column. **Export matrix CSV** saves this table separately. See [reading the matrix](INVESTMENT_MATRIX.md).
+
 ## Presentation and accessibility
 
 The warm neutral canvas, dark text, editorial headings, fine rules and restrained controls are inspired by the [Anthropic homepage](https://www.anthropic.com/) and [research page](https://www.anthropic.com/research), inspected on 30 November 2026. Carbon Commons retains its own brand, existing licensed local fonts, copy and assets. No third-party page artwork, font files or brand marks were copied.

@@ -10,6 +10,7 @@ Carbon Commons is a zero-dependency interactive lab for exploring carbon costs, 
 
 - **Business lab:** enter revenue, operating costs, emissions, a carbon price, investment cost, and a signed yearly operating change: savings (+) or added costs (−), excluding carbon charges. Compare annual outcomes and simple payback, then choose a 1–30 year period and real discount rate to see net present value and every year's cash flow. See the [operating-change guide](docs/OPERATING_CHANGES.md) and [investment timeline guide](docs/INVESTMENT.md).
 - **Explore carbon prices:** hold the other business assumptions fixed and compare six illustrative prices plus your exact current price. Estimate the carbon price at which discounted net cash flows cover the investment, with explicit out-of-range and undefined cases. Export the inputs, break-even evidence, outcomes and full annual ledger for every sampled trial. See the [price sensitivity guide](docs/SENSITIVITY.md).
+- **Compare prices and discount rates** in the business lab to see where net present value changes sign. Find your current case in the table or export all 30–42 combinations with their assumptions. See the [worked investment matrix](docs/INVESTMENT_MATRIX.md).
 - **Check upfront-cost recovery:** open the business cash-flow details to see the first year-end with a nonnegative cumulative balance, with and without discounting. CSV and offline reports retain the adjacent balances, missing-result distinctions and numerical limits. See the [recovery guide](docs/RECOVERY.md).
 - **Policy lab:** vary a carbon price, revenue recycling, assumed emissions response, and household size. Compare direct charges and equal rebates across five synthetic income groups.
 - **Find the rebate needed to cover a charge.** Try the exact share for each synthetic household group. See how much revenue would remain for public use, which shares exceed the budget and how to export all five results. Follow the [worked example](docs/REBATE_COVERAGE.md).
@@ -48,6 +49,7 @@ Tests exercise independently calculated examples, conservation of policy revenue
 | `dist/investment.js`, `dist/investment-view.js`       | Discounted cash-flow ledger, timeline and investment summaries |
 | `dist/recovery.js`                                  | Year-end upfront-cost recovery evidence from the existing ledger |
 | `dist/sensitivity.js`, `dist/sensitivity-view.js`     | Fixed-assumption carbon-price trials, accessible table and complete CSV |
+| `dist/investment-matrix.js`, `dist/investment-matrix-view.js` | Joint price and real-rate trials, signed NPV table and matrix CSV |
 | `dist/break-even.js`                               | Bounded investment break-even estimates from the unchanged cash-flow model |
 | `dist/model.js`                                     | Household carbon-charge and rebate accounting                 |
 | `dist/policy-sensitivity.js`, `dist/policy-sensitivity-view.js` | Policy price trials, household transfer tables and full CSV evidence |

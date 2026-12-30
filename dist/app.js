@@ -11,6 +11,8 @@ import { comparisonMarkup } from "./comparison-view.js";
 import { investmentMarkup } from "./investment-view.js";
 import { buildCarbonPriceSensitivity, sensitivityToCSV } from "./sensitivity.js";
 import { sensitivityMarkup } from "./sensitivity-view.js";
+import { buildInvestmentMatrix, investmentMatrixToCSV } from "./investment-matrix.js";
+import { investmentMatrixMarkup } from "./investment-matrix-view.js";
 import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "./policy-sensitivity.js";
 import { policySensitivityMarkup } from "./policy-sensitivity-view.js";
 import { buildRebateCoverage, rebateCoverageToCSV } from "./rebate-coverage.js";
@@ -377,7 +379,7 @@ function setActionsDisabled(value) {
   ["save-scenario", "download", "download-report", "share"].forEach((id) => {
     $(`#${id}`).disabled = value;
   });
-  for (const id of ["download-sensitivity", "download-policy-sensitivity", "download-rebate-coverage"]) {
+  for (const id of ["download-sensitivity", "download-investment-matrix", "download-policy-sensitivity", "download-rebate-coverage"]) {
     const button = $(`#${id}`);
     if (button) button.disabled = value;
   }
@@ -421,16 +423,27 @@ function renderResults() {
       ? calculateBusiness(state.business)
       : calculateScenario(state.policy);
   const sensitivity = mode === "business" ? buildCarbonPriceSensitivity(current.input) : null;
+  const matrix = mode === "business" ? buildInvestmentMatrix(current.input) : null;
   const policySensitivity = mode === "policy" ? buildPolicyPriceSensitivity(current.input) : null;
   const coverage = mode === "policy" ? buildRebateCoverage(current.input) : null;
   $("#result-content").innerHTML =
     mode === "business"
-      ? businessResults(current) + sensitivityMarkup(sensitivity, disclosureState.get("business-sensitivity"))
+      ? businessResults(current)
+        + sensitivityMarkup(sensitivity, disclosureState.get("business-sensitivity"))
+        + investmentMatrixMarkup(matrix, disclosureState.get("investment-matrix"))
       : policyResults(current)
         + rebateCoverageMarkup(coverage, disclosureState.get("rebate-coverage"))
         + policySensitivityMarkup(policySensitivity, disclosureState.get("policy-sensitivity"));
   bindDisclosures();
   if (coverage) bindRebateCoverage(coverage);
+  if (matrix) {
+    const download = $("#download-investment-matrix");
+    download.addEventListener("click", () => {
+      if (mode !== "business" || download.disabled || $("#download-investment-matrix") !== download) return;
+      downloadCSV(investmentMatrixToCSV(matrix), "investment-matrix");
+      toast("Investment matrix exported with the assumptions and every price and rate pair.");
+    });
+  }
   if (sensitivity) $("#download-sensitivity").addEventListener("click", () => {
     if (mode !== "business" || $("#download-sensitivity")?.disabled) return;
     downloadCSV(sensitivityToCSV(sensitivity), "price-sensitivity");
