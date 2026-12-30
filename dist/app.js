@@ -17,6 +17,8 @@ import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "./policy-se
 import { policySensitivityMarkup } from "./policy-sensitivity-view.js";
 import { buildRebateCoverage, rebateCoverageToCSV } from "./rebate-coverage.js";
 import { rebateCoverageMarkup } from "./rebate-coverage-view.js";
+import { buildRebateTargeting, rebateTargetingToCSV } from "./rebate-targeting.js";
+import { rebateTargetingMarkup, targetingSummary, targetingTable } from "./rebate-targeting-view.js";
 import { scenarioReportHTML } from "./scenario-report.js";
 import { MAX_SCENARIO_FILE_BYTES, parseScenarioFile, serializeScenarioFile } from "./scenario-file.js";
 import { scenarioFilePreview } from "./scenario-file-view.js";
@@ -92,6 +94,7 @@ let scenarioFileRequest = 0;
 let pendingScenarioFile = null;
 const comparisonReferences = { business: null, policy: null };
 // View preferences stay in this tab; changing a disclosure never saves assumptions.
+let targetingCount = 3;
 const disclosureState = new Map();
 const disclosureOpen = (key) => disclosureState.get(key) ? " open" : "";
 function rememberDisclosures() {
@@ -379,9 +382,10 @@ function setActionsDisabled(value) {
   ["save-scenario", "download", "download-report", "share"].forEach((id) => {
     $(`#${id}`).disabled = value;
   });
-  for (const id of ["download-sensitivity", "download-investment-matrix", "download-policy-sensitivity", "download-rebate-coverage"]) {
-    const button = $(`#${id}`);
-    if (button) button.disabled = value;
+  for (const id of ["download-sensitivity", "download-investment-matrix", "download-policy-sensitivity",
+    "download-rebate-coverage", "download-rebate-targeting", "targeting-count"]) {
+    const control = $(`#${id}`);
+    if (control) control.disabled = value;
   }
   document.querySelectorAll(".coverage-action").forEach((button) => {
     button.disabled = value;
@@ -416,6 +420,28 @@ function bindRebateCoverage(report) {
     });
   }
 }
+function bindRebateTargeting(report) {
+  const download = $("#download-rebate-targeting");
+  download.addEventListener("click", () => {
+    if (mode !== "policy" || download.disabled || $("#download-rebate-targeting") !== download) return;
+    downloadCSV(rebateTargetingToCSV(report), "rebate-targeting");
+    toast("Rebate comparison exported for all five groups.");
+  });
+  const select = $("#targeting-count");
+  if (!select) return; // No comparison at the precision limit.
+  select.addEventListener("change", () => {
+    if (mode !== "policy" || select.disabled || $("#targeting-count") !== select) return;
+    const plan = report.plans.find((p) => String(p.eligibleCount) === select.value);
+    if (!plan || plan.eligibleCount === report.plans.length) {
+      select.value = String(targetingCount);
+      return;
+    }
+    targetingCount = plan.eligibleCount;
+    // Leave the focused select and its live region mounted.
+    $("#targeting-summary").textContent = targetingSummary(report, plan);
+    $("#targeting-ledger").innerHTML = targetingTable(plan);
+  });
+}
 function renderResults() {
   rememberDisclosures();
   current =
@@ -426,6 +452,7 @@ function renderResults() {
   const matrix = mode === "business" ? buildInvestmentMatrix(current.input) : null;
   const policySensitivity = mode === "policy" ? buildPolicyPriceSensitivity(current.input) : null;
   const coverage = mode === "policy" ? buildRebateCoverage(current.input) : null;
+  const targeting = mode === "policy" ? buildRebateTargeting(current.input) : null;
   $("#result-content").innerHTML =
     mode === "business"
       ? businessResults(current)
@@ -433,9 +460,11 @@ function renderResults() {
         + investmentMatrixMarkup(matrix, disclosureState.get("investment-matrix"))
       : policyResults(current)
         + rebateCoverageMarkup(coverage, disclosureState.get("rebate-coverage"))
+        + rebateTargetingMarkup(targeting, targetingCount, disclosureState.get("rebate-targeting"))
         + policySensitivityMarkup(policySensitivity, disclosureState.get("policy-sensitivity"));
   bindDisclosures();
   if (coverage) bindRebateCoverage(coverage);
+  if (targeting) bindRebateTargeting(targeting);
   if (matrix) {
     const download = $("#download-investment-matrix");
     download.addEventListener("click", () => {

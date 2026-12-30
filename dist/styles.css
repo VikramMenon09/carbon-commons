@@ -395,6 +395,11 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 }
 .coverage-limit { display: block; color: var(--muted); }
 .coverage-mobile { display: none; }
+.targeting-control { margin-top: 18px; }
+#targeting-summary { margin: 16px 0 6px; font-weight: 500; color: var(--ink); }
+.targeting-table th[scope="row"] { color: var(--ink); }
+.targeting-eligibility { display: block; color: var(--muted); font-weight: 400; }
+.targeting-table td:last-child { font-weight: 600; }
 @container (max-width: 580px) {
   .coverage-table, .coverage-table tbody, .coverage-table caption { display: block; }
   .coverage-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

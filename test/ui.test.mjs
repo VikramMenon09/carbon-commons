@@ -6,6 +6,7 @@ import { APP_VERSION } from "../dist/version.js";
 import { buildInvestmentMatrix, investmentMatrixToCSV } from "../dist/investment-matrix.js";
 import { buildPolicyPriceSensitivity, policySensitivityToCSV } from "../dist/policy-sensitivity.js";
 import { buildRebateCoverage, rebateCoverageToCSV } from "../dist/rebate-coverage.js";
+import { buildRebateTargeting, rebateTargetingToCSV } from "../dist/rebate-targeting.js";
 import { scenarioReportHTML } from "../dist/scenario-report.js";
 
 // A narrow DOM port for event/state tests, not a browser layout emulator.
@@ -81,6 +82,10 @@ async function appHarness(
             nodes.delete("#download-investment-matrix");
             nodes.delete("#download-policy-sensitivity");
             nodes.delete("#download-rebate-coverage");
+            nodes.delete("#download-rebate-targeting");
+            nodes.delete("#targeting-count");
+            nodes.delete("#targeting-summary");
+            nodes.delete("#targeting-ledger");
             for (const key of [...nodes.keys()]) if (key.startsWith("#apply-rebate-")) nodes.delete(key);
           }
         },
@@ -118,7 +123,8 @@ async function appHarness(
         !node("#scenario-file-preview").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     if (selector === "#recover-storage" &&
         !node("#storage-notice").innerHTML.includes('id="recover-storage"')) return null;
-    if ((["#download-sensitivity", "#download-investment-matrix", "#download-policy-sensitivity", "#download-rebate-coverage"].includes(selector)
+    if ((["#download-sensitivity", "#download-investment-matrix", "#download-policy-sensitivity",
+          "#download-rebate-coverage", "#download-rebate-targeting", "#targeting-count"].includes(selector)
         || selector.startsWith("#apply-rebate-")) &&
         !node("#result-content").innerHTML.includes(`id="${selector.slice(1)}"`)) return null;
     return node(selector);
@@ -801,6 +807,78 @@ test("rebate coverage CSV follows valid drafts, blocks stale handlers and cannot
     app.click("#download-rebate-coverage");
     const zero = await (await fetch(app.downloads[1].url)).text();
     assert.equal(zero, rebateCoverageToCSV(buildRebateCoverage({ ...report.input, carbonPrice: 0 })));
+  } finally { app.restore(); }
+});
+
+test("targeting previews stay in the tab and never edit the universal scenario or saved cases", async () => {
+  const app = await appHarness(undefined, undefined, "#policy");
+  try {
+    assert.equal(app.disclosure("rebate-targeting").open, false);
+    app.click("#save-scenario");
+    const state = app.raw;
+    const writes = app.writes.length;
+    app.toggle("rebate-targeting", true);
+    const select = app.node("#targeting-count");
+    const choose = select.listeners.get("change");
+    select.focus();
+    select.value = "2";
+    choose();
+    assert.equal(document.activeElement, select);
+    assert.match(app.node("#targeting-summary").textContent, /\$1,425, up from \$570/);
+    assert.match(app.node("#targeting-ledger").innerHTML, /\+\$855/);
+    for (const invalid of ["5", "0", "2.5", "x"]) {
+      select.value = invalid;
+      choose();
+      assert.equal(select.value, "2");
+    }
+    assert.equal(app.raw, state);
+    assert.equal(app.writes.length, writes);
+    app.click("#apply-rebate-q3");
+    assert.equal(JSON.parse(app.raw).policy.rebateShare, 87.5);
+    assert.deepEqual(JSON.parse(app.raw).saved, JSON.parse(state).saved);
+    assert.match(app.node("#result-content").innerHTML, /\$1,662\.50, up from \$665/);
+    const updated = app.raw;
+    app.navigate("#business");
+    assert.doesNotMatch(app.node("#result-content").innerHTML, /rebate-targeting/);
+    app.navigate("#policy");
+    assert.equal(app.disclosure("rebate-targeting").open, true);
+    assert.match(app.node("#result-content").innerHTML, /value="2" selected>2 groups/);
+    assert.equal(app.raw, updated);
+  } finally { app.restore(); }
+});
+
+test("targeting blocks invalid drafts and stale handlers, then exports all plans for current inputs", async () => {
+  const app = await appHarness(undefined, undefined, "#policy");
+  try {
+    app.toggle("rebate-targeting", true);
+    const staleDownload = app.node("#download-rebate-targeting").listeners.get("click");
+    const staleSelect = app.node("#targeting-count");
+    app.input("carbonPrice", 125);
+    staleSelect.value = "1";
+    staleSelect.listeners.get("change")();
+    staleDownload();
+    app.input("householdSize", "");
+    const control = app.node("#targeting-count");
+    assert.equal(control.disabled, true);
+    assert.equal(app.node("#download-rebate-targeting").disabled, true);
+    control.value = "4";
+    control.listeners.get("change")();
+    app.click("#download-rebate-targeting");
+    assert.equal(app.downloads.length, 0);
+    app.input("householdSize", 4);
+    assert.equal(app.node("#targeting-count").disabled, false);
+    assert.match(app.node("#result-content").innerHTML, /value="3" selected>3 groups/);
+    const snapshot = app.raw;
+    app.click("#download-rebate-targeting");
+    assert.equal(app.raw, snapshot);
+    const file = app.downloads[0];
+    assert.equal(file.name, "carbon-commons-policy-rebate-targeting.csv");
+    const expected = buildRebateTargeting({ carbonPrice: 125, householdSize: 4 });
+    assert.equal(await (await fetch(file.url)).text(), rebateTargetingToCSV(expected));
+    app.input("carbonPrice", 0);
+    app.click("#download-rebate-targeting");
+    assert.equal(await (await fetch(app.downloads[1].url)).text(),
+      rebateTargetingToCSV(buildRebateTargeting({ carbonPrice: 0, householdSize: 4 })));
   } finally { app.restore(); }
 });
 
