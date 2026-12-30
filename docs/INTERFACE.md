@@ -12,6 +12,8 @@ Open **What rebate covers each group’s charge?** in the policy results to [try
 
 **View results** moves focus to the result heading. **Edit assumptions** returns to the form heading. These shortcuts do not alter the inputs or route, and they remain available when a draft is invalid. The result notice then makes clear that the numbers still describe the last valid scenario.
 
+Open **What if fewer households received the rebate?** to [compare the same budget across eligibility rules](REBATE_TARGETING.md). With the selector focused, choose one to four groups starting at the lowest income. The payment summary and table update without changing the scenario or moving focus. On narrow screens each household’s universal net, targeted net and change stay together with visible labels. **Export rebate comparison CSV** includes all four alternatives and the universal reference.
+
 ## Results first, evidence on demand
 
 The single Save scenario / Export CSV / Export report / Copy scenario link toolbar sits above the report. It stays close to the result heading regardless of the number of years. It is not a sticky overlay and does not cover fields or keyboard focus.

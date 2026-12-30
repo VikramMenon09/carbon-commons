@@ -13,15 +13,20 @@ function smallMagnitude(value) {
       );
 }
 
-export function money(value) {
+export function money(value, digits = 0) {
   const magnitude = Math.abs(value);
-  if (magnitude > 0 && magnitude < 1) {
+  if (magnitude > 0 && magnitude < 1 && (digits === 0 || magnitude < 0.0001)) {
     return `${value < 0 ? "−" : ""}$${smallMagnitude(magnitude)}`;
   }
+  // For cents, keep at least two significant digits below a dollar.
+  // This distinguishes 1¢ from 1.25¢ and still prints a rounded dime as $0.10.
+  const places = magnitude > 0 && magnitude < 1
+    ? Math.max(digits, 1 - Math.floor(Math.log10(magnitude))) : digits;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(value) ? 0 : digits,
+    maximumFractionDigits: places,
   }).format(normalizeZero(value));
 }
 
@@ -38,8 +43,8 @@ export function cash(value) {
   return `${value < 0 ? "−" : ""}$${compact(Math.abs(value))}`;
 }
 
-export const signedMoney = (value) =>
-  `${value > 0 ? "+" : value < 0 ? "−" : ""}${money(Math.abs(value))}`;
+export const signedMoney = (value, digits = 0) =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${money(Math.abs(value), digits)}`;
 
 export function years(value) {
   if (value === null) return "Not defined";

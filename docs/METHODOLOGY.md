@@ -79,6 +79,10 @@ The [rebate coverage table](REBATE_COVERAGE.md) solves for the share that makes 
 
 The [policy price comparison](POLICY_SENSITIVITY.md) repeats this unchanged model at six illustrative prices plus the exact current price. Rebate share, response parameter and household size stay fixed; realized reduction and remaining emissions are recomputed. Trials are separate annual scenarios, not a forecast, time path, probability distribution or search for an optimal policy. Its CSV retains complete synthetic household definitions and every trial's household and budget evidence.
 
+### Alternative rebate eligibility
+
+The [rebate comparison](REBATE_TARGETING.md) holds the five charges, emissions and public funds fixed. Each of the lowest `n` income groups receives `sum(dividends) / n`, with zero paid to the other groups. Compare `n` from one to four against the original universal dividend. The change in net transfer equals the change in payment because each charge is fixed. Changes sum to zero across the five equally weighted households, subject to floating-point rounding. This separate preview assumes full take-up, no administrative costs and no additional behavior change.
+
 ## Business transition calculator
 
 The separate business calculator compares illustrative annual operating cash flows before and after a user-specified emissions-reduction investment. It does not apply the household response formula or distribute rebates. Every business number is a user input or an explicitly hypothetical default, not a verified company estimate.

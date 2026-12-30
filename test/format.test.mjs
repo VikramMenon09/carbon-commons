@@ -20,6 +20,17 @@ test("small nonzero monetary results stay distinguishable from genuine zero", ()
   assert.equal(cash(12000), "$12K");
 });
 
+test("a cents display distinguishes nearby payments without changing default rounding", () => {
+  assert.equal(money(1.25), "$1");
+  assert.equal(money(1, 2), "$1");
+  assert.equal(money(1.25, 2), "$1.25");
+  assert.equal(signedMoney(-712.5, 2), "−$712.50");
+  assert.equal(signedMoney(0.5, 2), "+$0.50");
+  assert.equal(money(0.0995, 2), "$0.10");
+  assert.equal(money(0.005, 2), "$0.005");
+  assert.equal(signedMoney(2e-8, 2), "+$2.0e-8");
+});
+
 test("small nonzero percentages never become negative zero percent", () => {
   assert.equal(percent(-0), "0%");
   assert.equal(percent(null), "Not defined");

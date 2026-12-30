@@ -76,6 +76,14 @@ function normalizeInput(input) {
   );
 }
 
+/** Apply the same relative tie tolerance to universal and targeted payments. */
+export function netTransfer(payment, tax) {
+  const net = payment - tax;
+  // No fixed dollar floor that could erase real small transfers.
+  const tolerance = 8 * Number.EPSILON * Math.max(Math.abs(payment), Math.abs(tax));
+  return Math.abs(net) <= tolerance ? 0 : net;
+}
+
 /**
  * Calculate annual outcomes for five equally weighted representative households.
  * response is an assumed percent reduction at $100/t, not an estimated elasticity.
@@ -100,12 +108,7 @@ export function calculateScenario(input = {}) {
     const baseline = h.baselineTonnes * scale;
     const after = baseline * (1 - reductionRate);
     const tax = after * carbonPrice;
-    const rawNet = dividend - tax;
-    // Normalize only arithmetic noise at a tie, relative to the two cash flows.
-    // There is no fixed dollar floor that could erase real small transfers.
-    const tieTolerance =
-      8 * Number.EPSILON * Math.max(Math.abs(dividend), Math.abs(tax));
-    const net = Math.abs(rawNet) <= tieTolerance ? 0 : rawNet;
+    const net = netTransfer(dividend, tax);
     return {
       ...h,
       baselineTonnes: baseline,
