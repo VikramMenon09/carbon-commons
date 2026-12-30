@@ -19,6 +19,8 @@ Carbon Commons is a browser-local educational calculator. It has no account syst
 
 13. Version 1.11 adds the pure `investmentRecovery(result)` helper in `recovery.js`. It consumes a trusted business result and reads existing cumulative ledger balances without changing the model or return shape. The investment renderer uses it inside the existing disclosure. Business CSV and HTML exporters first recompute validated inputs, then include its two six-field records. No input, persistence, share-link or policy schema changes. See [recovery semantics and numerical limits](RECOVERY.md).
 
+14. `investment-matrix.js` combines the business price grid with annual real rates and calls `calculateBusiness` for every pair. `investment-matrix-view.js` renders the resulting table and compares the two endpoint rates at the selected price. The dedicated CSV exporter regenerates all rows from the input snapshot. The matrix has no persisted state or link fields. See the [investment matrix guide](INVESTMENT_MATRIX.md).
+
 ```mermaid
 flowchart LR
     Inputs[Native inputs] --> Draft[Draft validation and readouts]
